@@ -805,8 +805,18 @@ git commit -m "feat(model): add series and episodes with tenancy and versioning"
 **Files:**
 - Create: `app/Rendering/RenderContext.php`
 - Create: `app/Rendering/ThumbnailRenderer.php`
+- Create: `app/Rendering/BrowsershotFactory.php`
 - Create: `app/Rendering/FontMismatchException.php`
+- Modify: `tests/Feature/SmokeTest.php` — consume the factory instead of wiring Browsershot inline
 - Test: `tests/Feature/Rendering/ThumbnailRendererTest.php`
+
+**Carried from Task 1's review (Important):** Task 1 left the Browsershot container wiring
+— custom temp path, host resolution, `setRemoteInstance()` — inline in `SmokeTest.php`, the
+only place in the repository that performs it. `ThumbnailRenderer` must NOT reimplement it.
+Extract it into `BrowsershotFactory::make(): Browsershot`, reading `config/browsershot.php`,
+and make both the smoke test and the renderer consume that single path. A renderer that
+builds its own Browsershot instance is a failed review: the passing smoke test would again
+prove nothing about the application path.
 
 **Interfaces:**
 - Consumes: `LayoutRegistry`, `FontCatalog`, `Series`, `Episode`, the autofit partial
