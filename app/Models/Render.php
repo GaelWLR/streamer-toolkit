@@ -9,6 +9,15 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
+ * @property int $id
+ * @property int $episode_id
+ * @property string $layout_slug
+ * @property string $source_hash
+ * @property string|null $output_path
+ * @property string $status
+ * @property string|null $error
+ * @property-read Episode $episode
+ *
  * @use HasFactory<RenderFactory>
  */
 class Render extends Model
@@ -18,6 +27,7 @@ class Render extends Model
 
     protected $guarded = ['source_hash', 'status', 'output_path'];
 
+    /** @return BelongsTo<Episode, $this> */
     public function episode(): BelongsTo
     {
         return $this->belongsTo(Episode::class);

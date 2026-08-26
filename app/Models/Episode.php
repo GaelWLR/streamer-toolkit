@@ -8,6 +8,16 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
+ * @property int $id
+ * @property int $series_id
+ * @property string $number
+ * @property string|null $background_path
+ * @property int $focal_x
+ * @property int $focal_y
+ * @property float $zoom
+ * @property int $version
+ * @property-read Series $series
+ *
  * @use HasFactory<EpisodeFactory>
  */
 class Episode extends Model
@@ -17,6 +27,7 @@ class Episode extends Model
 
     protected $guarded = ['version'];
 
+    /** @return BelongsTo<Series, $this> */
     public function series(): BelongsTo
     {
         return $this->belongsTo(Series::class);
@@ -24,9 +35,10 @@ class Episode extends Model
 
     protected static function booted(): void
     {
-        static::updating(fn (Episode $episode) => $episode->version = $episode->getOriginal('version') + 1);
+        static::updating(fn (Episode $episode) => $episode->version = (int) $episode->getOriginal('version') + 1);
     }
 
+    /** @return array<string, string> */
     protected function casts(): array
     {
         return [

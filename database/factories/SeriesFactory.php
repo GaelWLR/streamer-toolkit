@@ -22,7 +22,7 @@ class SeriesFactory extends Factory
         return [
             'user_id' => User::factory(),
             'name' => fake()->words(2, true),
-            'title' => Str::upper(fake()->words(3, true)),
+            'title' => Str::upper(rtrim(fake()->sentence(3), '.')),
             'layout_slug' => 'diagonal',
             'color_roles' => [
                 'primary' => fake()->safeHexColor(),
