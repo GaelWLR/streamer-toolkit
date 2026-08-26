@@ -6,13 +6,14 @@
 
 **Architecture:** A layout is a code artifact (Blade view + manifest) declaring a canvas, text boxes and the roles it consumes. A series supplies values for those roles plus the title; an episode supplies the background, its framing and the episode number. A renderer resolves the three into one HTML page, lets an in-page script fit each text to its box, then captures it with Browsershot. Renders are keyed by a hash of the three sources so staleness is computable.
 
-**Tech Stack:** Laravel, Inertia, Vue, Tailwind, Pest, Spatie Browsershot (Puppeteer + headless Chrome), Laravel Queues.
+**Tech Stack:** Laravel Sail (Docker), Laravel, Inertia, Vue, Tailwind, Pest, Spatie Browsershot (headless Chromium inside the container), Laravel Queues.
 
 **Spec:** `docs/superpowers/specs/2026-08-26-generateur-miniatures-design.md`
 
 ## Global Constraints
 
-- **PHP 8.3.28** is the installed runtime. Verify the chosen Laravel version supports it before scaffolding; drop to the latest release that does if not.
+- **The project runs in Docker via Laravel Sail.** The host's PHP is never used to run the application or its tests. Every test command is `./vendor/bin/sail test`.
+- **Chromium lives in the Sail image.** The stock Sail PHP image ships no browser, so the image is extended with Chromium and fontconfig; Browsershot is pointed at it through a config value backed by an env var, never a literal path.
 - **Fonts are embedded, never fetched.** Every font reaches the page as a `data:` URI. No `fonts.googleapis.com`, no `<link>` to a remote host, in preview or in render.
 - **A render must never silently substitute a font.** If the requested family is not the one that painted, the render fails loudly.
 - **Tenancy from the first model.** Every domain entity belongs to a `user_id`; every query is scoped by policy. No global scopes bypassed "for now".
@@ -74,7 +75,7 @@ it('boots and serves the welcome page', function () {
 
 - [ ] **Step 5: Run the suite**
 
-Run: `php artisan test`
+Run: `./vendor/bin/sail test`
 Expected: PASS.
 
 - [ ] **Step 6: Verify Browsershot reaches Chrome**
@@ -97,7 +98,7 @@ it('captures a png through headless chrome', function () {
 });
 ```
 
-Run: `php artisan test --filter=chrome`
+Run: `./vendor/bin/sail test --filter=chrome`
 Expected: PASS. If it fails, resolve the Node/Chrome path before continuing — every later task depends on it.
 
 - [ ] **Step 7: Commit**
@@ -168,7 +169,7 @@ it('rejects an unknown family', function () {
 
 - [ ] **Step 3: Run it and watch it fail**
 
-Run: `php artisan test --filter=FontCatalog`
+Run: `./vendor/bin/sail test --filter=FontCatalog`
 Expected: FAIL, `Class "App\Rendering\FontCatalog" not found`.
 
 - [ ] **Step 4: Implement**
@@ -228,7 +229,7 @@ class FontCatalog
 
 - [ ] **Step 5: Run it and watch it pass**
 
-Run: `php artisan test --filter=FontCatalog`
+Run: `./vendor/bin/sail test --filter=FontCatalog`
 Expected: PASS.
 
 - [ ] **Step 6: Commit**
@@ -303,7 +304,7 @@ it('rejects an unknown layout', function () {
 
 - [ ] **Step 2: Run it and watch it fail**
 
-Run: `php artisan test --filter=LayoutRegistry`
+Run: `./vendor/bin/sail test --filter=LayoutRegistry`
 Expected: FAIL, class not found.
 
 - [ ] **Step 3: Implement the value objects**
@@ -478,7 +479,7 @@ The two diagonal edges follow `x = 769.7 − 1.5254·y` and `x = 1610.5 − 1.52
 
 - [ ] **Step 6: Run the test and watch it pass**
 
-Run: `php artisan test --filter=LayoutRegistry`
+Run: `./vendor/bin/sail test --filter=LayoutRegistry`
 Expected: PASS.
 
 - [ ] **Step 7: Commit**
@@ -553,7 +554,7 @@ The first expectation encodes the spec's calibration: Anton at cap height 115 la
 
 - [ ] **Step 2: Run it and watch it fail**
 
-Run: `php artisan test --filter=Autofit`
+Run: `./vendor/bin/sail test --filter=Autofit`
 Expected: FAIL, the view does not exist.
 
 - [ ] **Step 3: Implement**
@@ -596,7 +597,7 @@ The width correction is a single proportional pass: text advance scales linearly
 
 - [ ] **Step 4: Run it and watch it pass**
 
-Run: `php artisan test --filter=Autofit`
+Run: `./vendor/bin/sail test --filter=Autofit`
 Expected: PASS, all three.
 
 - [ ] **Step 5: Commit**
@@ -670,7 +671,7 @@ it('cascades episodes from their series', function () {
 
 - [ ] **Step 2: Run it and watch it fail**
 
-Run: `php artisan test --filter=Series`
+Run: `./vendor/bin/sail test --filter=Series`
 Expected: FAIL, model not found.
 
 - [ ] **Step 3: Write the migrations**
@@ -787,7 +788,7 @@ class SeriesPolicy
 
 - [ ] **Step 6: Run it and watch it pass**
 
-Run: `php artisan test --filter=Series`
+Run: `./vendor/bin/sail test --filter=Series`
 Expected: PASS.
 
 - [ ] **Step 7: Commit**
@@ -880,7 +881,7 @@ it('reports no missing font for a family the catalog embeds', function () {
 
 - [ ] **Step 2: Run it and watch it fail**
 
-Run: `php artisan test --filter=ThumbnailRenderer`
+Run: `./vendor/bin/sail test --filter=ThumbnailRenderer`
 Expected: FAIL, class not found.
 
 - [ ] **Step 3: Implement `RenderContext`**
@@ -1096,7 +1097,7 @@ class FontMismatchException extends RuntimeException {}
 
 - [ ] **Step 5: Run it and watch it pass**
 
-Run: `php artisan test --filter=ThumbnailRenderer`
+Run: `./vendor/bin/sail test --filter=ThumbnailRenderer`
 Expected: PASS.
 
 - [ ] **Step 6: Commit**
@@ -1190,7 +1191,7 @@ it('queues one job per episode in a batch', function () {
 
 - [ ] **Step 2: Run it and watch it fail**
 
-Run: `php artisan test --filter=RenderBatch`
+Run: `./vendor/bin/sail test --filter=RenderBatch`
 Expected: FAIL, class not found.
 
 - [ ] **Step 3: Implement the hash**
@@ -1348,7 +1349,7 @@ Add to `config/filesystems.php`:
 
 - [ ] **Step 8: Run it and watch it pass**
 
-Run: `php artisan test --filter=RenderBatch`
+Run: `./vendor/bin/sail test --filter=RenderBatch`
 Expected: PASS.
 
 - [ ] **Step 9: Commit**
