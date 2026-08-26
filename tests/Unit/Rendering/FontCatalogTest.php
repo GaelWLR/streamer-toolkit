@@ -1,6 +1,9 @@
 <?php
 
 use App\Rendering\FontCatalog;
+use Tests\TestCase;
+
+uses(TestCase::class);
 
 it('exposes anton with its cap height ratio', function () {
     $anton = FontCatalog::get('anton');
