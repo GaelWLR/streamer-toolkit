@@ -404,9 +404,6 @@ class LayoutRegistry
 The two diagonal edges follow `x = 769.7 − 1.5254·y` and `x = 1610.5 − 1.5254·y`. Solving them at the canvas bounds gives the polygon corners below. The frame is painted last so it sits above everything.
 
 ```blade
-@php
-    $fitId = 'fit-'.uniqid();
-@endphp
 <!doctype html>
 <html>
 <head>
@@ -812,6 +809,7 @@ git commit -m "feat(model): add series and episodes with tenancy and versioning"
 - Create: `app/Rendering/RenderContext.php`
 - Create: `app/Rendering/ThumbnailRenderer.php`
 - Create: `app/Rendering/BrowsershotFactory.php`
+- Modify: `resources/views/thumbnails/diagonal.blade.php` — delete the unused `$fitId` line
 - Create: `app/Rendering/FontMismatchException.php`
 - Modify: `tests/Feature/SmokeTest.php` — consume the factory instead of wiring Browsershot inline
 - Test: `tests/Feature/Rendering/ThumbnailRendererTest.php`
