@@ -18,7 +18,13 @@
 - **A render must never silently substitute a font.** If the requested family is not the one that painted, the render fails loudly.
 - **Tenancy from the first model.** Every domain entity belongs to a `user_id`; every query is scoped by policy. No global scopes bypassed "for now".
 - **Rendering and publishing are queued.** Never synchronous.
-- **All file access goes through a Laravel disk.** No hardcoded paths.
+- **User content and generated artifacts go through a Laravel disk.** Uploaded backgrounds,
+  rendered PNGs and anything a user produces are read and written through a configured disk,
+  never a raw path, so moving to object storage stays a config change. This does NOT cover
+  assets shipped with the code — fonts under `resources/fonts`, Blade views, config — which
+  are versioned with the repository, will never move to object storage, and are reached the
+  idiomatic Laravel way (`resource_path()`, the view finder). Applying the disk rule to them
+  is cargo cult, not compliance.
 - **No hardcoded font sizes in a layout.** A layout declares boxes; sizes are derived at render time.
 - Code and comments in English. Commit messages in English, conventional commits.
 
