@@ -198,7 +198,11 @@ des fonctionnalités, plans et limites, équipes.
 ## Pile technique
 
 Laravel + Inertia + Vue + Tailwind, page-based. Browsershot pour le rendu, Laravel Queues
-pour le batch. Auth par Breeze. L'hébergement doit fournir Node et Chrome headless.
+pour le batch. L'hébergement doit fournir Node et Chrome headless.
+
+L'authentification vient du **starter kit Vue officiel** (Inertia + Vue + Tailwind), et non de
+Breeze : sur les versions actuelles de Laravel, les starter kits officiels ont remplacé Breeze
+et Jetstream comme point d'entrée.
 
 ## À vérifier au moment d'implémenter
 
