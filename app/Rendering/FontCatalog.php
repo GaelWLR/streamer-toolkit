@@ -2,6 +2,7 @@
 
 namespace App\Rendering;
 
+use Illuminate\Support\Facades\File;
 use InvalidArgumentException;
 
 class FontCatalog
@@ -14,6 +15,7 @@ class FontCatalog
         ],
     ];
 
+    /** @return array<string, array{name: string, capHeightRatio: float, file: string}> */
     public static function all(): array
     {
         return self::FAMILIES;
@@ -21,13 +23,9 @@ class FontCatalog
 
     public static function dataUri(string $key): string
     {
-        $font = self::get($key);
-
         return cache()->rememberForever(
             "font-data-uri:{$key}",
-            fn () => 'data:font/ttf;base64,'.base64_encode(
-                file_get_contents(resource_path('fonts/'.$font['file']))
-            )
+            fn () => 'data:font/ttf;base64,'.base64_encode(File::get(self::path($key)))
         );
     }
 
@@ -42,9 +40,15 @@ class FontCatalog
         );
     }
 
+    /** @return array{name: string, capHeightRatio: float, file: string} */
     public static function get(string $key): array
     {
         return self::FAMILIES[$key]
             ?? throw new InvalidArgumentException("Unknown font family [{$key}].");
+    }
+
+    public static function path(string $key): string
+    {
+        return resource_path('fonts/'.self::get($key)['file']);
     }
 }

@@ -19,16 +19,11 @@ class RenderThumbnail implements ShouldQueue
 
     public function handle(ThumbnailRenderer $renderer): void
     {
-        $render = new Render([
-            'episode_id' => $this->episode->id,
-            'layout_slug' => $this->episode->series->layout_slug,
-        ]);
-        $render->source_hash = SourceHash::for($this->episode);
-        $render->status = 'pending';
-        $render->save();
+        $hash = SourceHash::for($this->episode);
+        $render = $this->renderRow($hash);
 
         try {
-            $path = "series/{$this->episode->series_id}/episode-{$this->episode->id}.png";
+            $path = "series/{$this->episode->series_id}/episode-{$this->episode->id}-{$hash}.png";
             Storage::disk('renders')->put($path, $renderer->render($this->episode));
 
             $render->output_path = $path;
@@ -41,5 +36,21 @@ class RenderThumbnail implements ShouldQueue
 
             throw $e;
         }
+    }
+
+    private function renderRow(string $hash): Render
+    {
+        return Render::unguarded(fn () => Render::updateOrCreate(
+            [
+                'episode_id' => $this->episode->id,
+                'source_hash' => $hash,
+            ],
+            [
+                'layout_slug' => $this->episode->series->layout_slug,
+                'output_path' => null,
+                'status' => 'pending',
+                'error' => null,
+            ],
+        ));
     }
 }

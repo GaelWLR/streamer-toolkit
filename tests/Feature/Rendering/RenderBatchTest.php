@@ -5,15 +5,41 @@ use App\Models\Episode;
 use App\Models\Render;
 use App\Models\Series;
 use App\Rendering\AutofitException;
+use App\Rendering\FontCatalog;
 use App\Rendering\LayoutManifest;
 use App\Rendering\LayoutRegistry;
 use App\Rendering\SourceHash;
 use App\Rendering\ThumbnailRenderer;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\View;
 
 uses(RefreshDatabase::class);
+
+function rebuiltManifest(LayoutManifest $layout, ?int $version = null, ?string $view = null): LayoutManifest
+{
+    return new LayoutManifest(
+        slug: $layout->slug,
+        version: $version ?? $layout->version,
+        width: $layout->width,
+        height: $layout->height,
+        textBoxes: $layout->textBoxes,
+        colorRoles: $layout->colorRoles,
+        fontRoles: $layout->fontRoles,
+        view: $view ?? $layout->view,
+    );
+}
+
+function stubRenderer(int $times = 1): ThumbnailRenderer
+{
+    $renderer = Mockery::mock(ThumbnailRenderer::class);
+    $renderer->shouldReceive('render')->times($times)->andReturn('png-bytes');
+
+    return $renderer;
+}
 
 it('changes the source hash when the series theme changes', function () {
     $episode = Episode::factory()->for(Series::factory())->create();
@@ -38,20 +64,50 @@ it('changes the source hash when the layout version changes', function () {
     $before = SourceHash::for($episode);
 
     $original = app(LayoutRegistry::class)->get($episode->series->layout_slug);
-    $bumped = new LayoutManifest(
-        slug: $original->slug,
-        version: $original->version + 1,
-        width: $original->width,
-        height: $original->height,
-        textBoxes: $original->textBoxes,
-        colorRoles: $original->colorRoles,
-        fontRoles: $original->fontRoles,
-        view: $original->view,
-    );
 
-    app()->instance(LayoutRegistry::class, new LayoutRegistry([$original->slug => $bumped]));
+    app()->instance(LayoutRegistry::class, new LayoutRegistry([
+        $original->slug => rebuiltManifest($original, version: $original->version + 1),
+    ]));
 
     expect(SourceHash::for($episode->fresh()))->not->toBe($before);
+});
+
+it('changes the source hash when the layout view file changes', function () {
+    $episode = Episode::factory()->for(Series::factory())->create();
+    $directory = storage_path('framework/testing/layout-views');
+
+    File::ensureDirectoryExists($directory);
+    File::put($directory.'/probe.blade.php', 'the first geometry');
+    View::addNamespace('layout-under-test', $directory);
+
+    $original = app(LayoutRegistry::class)->get($episode->series->layout_slug);
+    app()->instance(LayoutRegistry::class, new LayoutRegistry([
+        $original->slug => rebuiltManifest($original, view: 'layout-under-test::probe'),
+    ]));
+
+    $before = SourceHash::for($episode);
+    File::put($directory.'/probe.blade.php', 'the second geometry');
+
+    try {
+        expect(SourceHash::for($episode))->not->toBe($before);
+    } finally {
+        File::deleteDirectory($directory);
+    }
+});
+
+it('changes the source hash when a font file changes', function () {
+    $episode = Episode::factory()->for(Series::factory())->create();
+    $path = FontCatalog::path('anton');
+    $glyphs = File::get($path);
+    $before = SourceHash::for($episode);
+
+    try {
+        File::put($path, $glyphs.'tampered');
+
+        expect(SourceHash::for($episode))->not->toBe($before);
+    } finally {
+        File::put($path, $glyphs);
+    }
 });
 
 it('marks a render stale once its sources move on', function () {
@@ -78,6 +134,50 @@ it('writes a png to the disk and marks the render done', function () {
         ->and(Storage::disk('renders')->exists($render->output_path))->toBeTrue();
 });
 
+it('names the render file after its source hash', function () {
+    Storage::fake('renders');
+    $episode = Episode::factory()->for(Series::factory())->create();
+
+    (new RenderThumbnail($episode))->handle(stubRenderer());
+
+    expect(Render::sole()->output_path)->toContain(SourceHash::for($episode));
+});
+
+it('reuses one row and one file when the same sources are rendered twice', function () {
+    Storage::fake('renders');
+    $episode = Episode::factory()->for(Series::factory())->create();
+
+    (new RenderThumbnail($episode))->handle(stubRenderer());
+    (new RenderThumbnail($episode))->handle(stubRenderer());
+
+    expect(Render::where('episode_id', $episode->id)->count())->toBe(1)
+        ->and(Storage::disk('renders')->allFiles())->toHaveCount(1);
+});
+
+it('keeps a row and a file of its own for every source hash', function () {
+    Storage::fake('renders');
+    $episode = Episode::factory()->for(Series::factory())->create();
+
+    (new RenderThumbnail($episode))->handle(stubRenderer());
+    $episode->update(['number' => '14']);
+    (new RenderThumbnail($episode))->handle(stubRenderer());
+
+    $renders = Render::where('episode_id', $episode->id)->get();
+
+    expect($renders)->toHaveCount(2)
+        ->and($renders->pluck('output_path')->unique())->toHaveCount(2)
+        ->and(Storage::disk('renders')->allFiles())->toHaveCount(2);
+
+    $renders->each(fn (Render $render) => expect(Storage::disk('renders')->exists($render->output_path))->toBeTrue());
+});
+
+it('refuses a second render row for the same sources', function () {
+    $episode = Episode::factory()->for(Series::factory())->create();
+    Render::factory()->for($episode)->create(['source_hash' => 'deadbeef']);
+
+    Render::factory()->for($episode)->create(['source_hash' => 'deadbeef']);
+})->throws(QueryException::class);
+
 it('marks a render failed and records the error when rendering throws', function () {
     Storage::fake('renders');
     $episode = Episode::factory()->for(Series::factory())->create();
@@ -95,7 +195,7 @@ it('marks a render failed and records the error when rendering throws', function
         ->and($render->error)->toBe('Text overflowed its box in zone(s): title');
 });
 
-it('queues one job per episode in a batch', function () {
+it('queues a render job for every episode it is dispatched for', function () {
     Queue::fake();
     $series = Series::factory()->has(Episode::factory()->count(4))->create();
 

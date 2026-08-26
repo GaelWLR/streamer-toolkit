@@ -18,7 +18,7 @@ return new class extends Migration
             $table->text('error')->nullable();
             $table->timestamps();
 
-            $table->index(['episode_id', 'source_hash']);
+            $table->unique(['episode_id', 'source_hash']);
         });
     }
 
