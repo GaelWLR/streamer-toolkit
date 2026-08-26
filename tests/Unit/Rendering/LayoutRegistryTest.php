@@ -1,0 +1,35 @@
+<?php
+
+use App\Rendering\LayoutRegistry;
+
+it('resolves the diagonal layout at youtube thumbnail size', function () {
+    $layout = LayoutRegistry::get('diagonal');
+
+    expect($layout->slug)->toBe('diagonal')
+        ->and($layout->version)->toBe(1)
+        ->and($layout->width)->toBe(1280)
+        ->and($layout->height)->toBe(720);
+});
+
+it('declares the roles it consumes', function () {
+    $layout = LayoutRegistry::get('diagonal');
+
+    expect($layout->colorRoles)->toEqualCanonicalizing(['primary', 'accent', 'outline', 'text'])
+        ->and($layout->fontRoles)->toEqualCanonicalizing(['display', 'label']);
+});
+
+it('declares text boxes without any font size', function () {
+    $title = LayoutRegistry::get('diagonal')->textBoxes['title'];
+
+    expect($title->field)->toBe('title')
+        ->and($title->fontRole)->toBe('display')
+        ->and($title->colorRole)->toBe('accent')
+        ->and($title->x)->toBe(27)
+        ->and($title->y)->toBe(32)
+        ->and($title->capHeight)->toBe(92)
+        ->and($title->maxWidth)->toBe(480);
+});
+
+it('rejects an unknown layout', function () {
+    LayoutRegistry::get('nope');
+})->throws(InvalidArgumentException::class);
