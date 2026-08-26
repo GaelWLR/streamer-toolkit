@@ -596,7 +596,10 @@ Expected: FAIL, the view does not exist.
 </script>
 ```
 
-The width correction is a single proportional pass: text advance scales linearly with font size, so one division lands inside the box. `document.fonts.ready` is what prevents fitting against a fallback face.
+The width correction repeats the proportional scale until the box actually contains the text,
+bounded to a few attempts. A single pass is not enough: sub-pixel rounding in glyph advances
+means text advance is only approximately linear in font size, and the one-shot result can land
+a fraction of a pixel over the cap. `document.fonts.ready` is what prevents fitting against a fallback face.
 
 - [ ] **Step 4: Run it and watch it pass**
 
