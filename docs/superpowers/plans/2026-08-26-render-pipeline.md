@@ -1148,8 +1148,24 @@ git commit -m "feat(rendering): render an episode thumbnail through headless chr
 - Create: `app/Rendering/SourceHash.php`
 - Test: `tests/Feature/Rendering/RenderBatchTest.php`
 
+**Also carried into this task, from Task 6's review:**
+
+- **`tests/Feature/Rendering/AutofitTest.php` still wires Browsershot inline** (`fitBrowsershot()`),
+  duplicating exactly what `BrowsershotFactory` was created to centralise. It re-creates the blind
+  spot Task 1's review found: a change to the factory would not be exercised by the very test
+  covering the script the renderer depends on. Make it consume `BrowsershotFactory`.
+- **Remove the unused `el.dataset.zone` hook** from `resources/views/thumbnails/partials/autofit.blade.php`.
+  No view sets it, and `ThumbnailRenderer::assertFit()` casts it with `(int)`, so a future
+  non-numeric value would cast to `0` and name the wrong zone in the exception — a misleading
+  diagnostic in the one place built to give a precise one.
+- **Cache the overflow guard the way the font probe is cached.** A render currently costs two
+  Chrome launches because reading the fit globals needs its own `evaluate()`. Overflow is
+  deterministic for a given (text, box, font) triple, and the title lives on the series, so it is
+  identical across every episode of a batch — only the bounded episode number varies. Key the
+  guard on that signature so a batch pays for it once instead of once per episode.
+
 **Interfaces:**
-- Consumes: `ThumbnailRenderer`, `Series`, `Episode`
+- Consumes: `ThumbnailRenderer`, `Series`, `Episode`, `BrowsershotFactory`
 - Produces:
   - `SourceHash::for(Episode $episode): string`
   - `Render` — `episode_id`, `layout_slug`, `source_hash`, `output_path`, `status` (`pending|done|failed`)
