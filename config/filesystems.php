@@ -60,6 +60,12 @@ return [
             'report' => false,
         ],
 
+        'renders' => [
+            'driver' => 'local',
+            'root' => storage_path('app/renders'),
+            'throw' => true,
+        ],
+
     ],
 
     /*
