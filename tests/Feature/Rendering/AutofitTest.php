@@ -1,5 +1,6 @@
 <?php
 
+use App\Rendering\BrowsershotFactory;
 use App\Rendering\FontCatalog;
 use Spatie\Browsershot\Browsershot;
 
@@ -19,23 +20,7 @@ function fitHtml(string $text, int $capHeight, ?int $maxWidth): string
 
 function fitBrowsershot(string $html): Browsershot
 {
-    $browsershot = Browsershot::html($html);
-
-    if ($nodeBinary = config('browsershot.node_binary')) {
-        $browsershot->setNodeBinary($nodeBinary);
-    }
-
-    if ($npmBinary = config('browsershot.npm_binary')) {
-        $browsershot->setNpmBinary($npmBinary);
-    }
-
-    $browsershot->setChromePath(config('browsershot.chrome_path'));
-
-    if (config('browsershot.no_sandbox')) {
-        $browsershot->noSandbox();
-    }
-
-    return $browsershot;
+    return BrowsershotFactory::make()->setHtml($html);
 }
 
 it('derives the font size from the cap height when width is not binding', function () {

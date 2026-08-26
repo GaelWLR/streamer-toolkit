@@ -26,6 +26,33 @@ class RenderContext
         return new self($episode, LayoutRegistry::get($episode->series->layout_slug));
     }
 
+    /**
+     * Deterministic signature of everything the fit script's outcome depends on.
+     * A zone only overflows when it declares a max width, so a zone without one
+     * contributes just its box and font: its text cannot change the outcome.
+     * That keeps the signature stable across a series' episodes, since only the
+     * bounded episode number varies and its zone carries no max width.
+     */
+    public function fitSignature(): string
+    {
+        $fontKeys = $this->fontKeys();
+        $values = $this->values();
+
+        $zones = collect($this->layout->textBoxes)
+            ->map(function (TextBox $box, string $key) use ($fontKeys, $values) {
+                $parts = [$box->capHeight, $box->maxWidth ?? '', $fontKeys[$box->fontRole] ?? ''];
+
+                if ($box->maxWidth !== null) {
+                    array_unshift($parts, $values[$key] ?? '');
+                }
+
+                return implode('|', $parts);
+            })
+            ->implode(';');
+
+        return hash('xxh128', $zones);
+    }
+
     /** @return array<int, string> */
     public function fontFamilies(): array
     {

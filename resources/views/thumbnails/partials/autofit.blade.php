@@ -29,7 +29,7 @@
 
     const run = () => {
         document.querySelectorAll('[data-fit]').forEach((el, index) => {
-            const key = el.dataset.zone ?? String(index);
+            const key = String(index);
 
             try {
                 fit(el, key);

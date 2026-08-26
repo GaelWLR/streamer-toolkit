@@ -58,12 +58,7 @@ class ThumbnailRenderer
 
         $html = $context->html();
 
-        $status = json_decode(
-            $this->browsershotFor($context, $html)->evaluate(
-                'JSON.stringify({overflow: window.__thumbFitOverflow || [], error: window.__thumbFitError || null})'
-            ),
-            true
-        );
+        $status = $this->fitStatus($context, $html);
 
         $this->assertFit($context, $status);
 
@@ -101,5 +96,22 @@ class ThumbnailRenderer
             ->windowSize($context->layout->width, $context->layout->height)
             ->deviceScaleFactor(1)
             ->waitForFunction('window.__thumbFitDone === true', timeout: 10000);
+    }
+
+    /**
+     * @return array{overflow: array<int, string>, error: array{zone: string, message: string}|null}
+     */
+    private function fitStatus(RenderContext $context, string $html): array
+    {
+        return cache()->remember(
+            'fit-guard:'.$context->fitSignature(),
+            now()->addHour(),
+            fn () => json_decode(
+                $this->browsershotFor($context, $html)->evaluate(
+                    'JSON.stringify({overflow: window.__thumbFitOverflow || [], error: window.__thumbFitError || null})'
+                ),
+                true
+            )
+        );
     }
 }
