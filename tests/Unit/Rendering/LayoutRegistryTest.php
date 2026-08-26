@@ -27,7 +27,8 @@ it('declares text boxes without any font size', function () {
         ->and($title->x)->toBe(27)
         ->and($title->y)->toBe(32)
         ->and($title->capHeight)->toBe(92)
-        ->and($title->maxWidth)->toBe(480);
+        ->and($title->maxWidth)->toBe(480)
+        ->and($title->letterSpacing)->toBe(0.42);
 });
 
 it('rejects an unknown layout', function () {

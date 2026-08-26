@@ -2,18 +2,15 @@
 
 use App\Models\Episode;
 use App\Models\Series;
+use App\Rendering\AutofitException;
+use App\Rendering\FontMismatchException;
+use App\Rendering\LayoutRegistry;
+use App\Rendering\RenderContext;
 use App\Rendering\ThumbnailRenderer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\ProgrammableThumbnailRenderer;
 
 uses(RefreshDatabase::class);
-
-function pixel(string $png, int $x, int $y): string
-{
-    $im = imagecreatefromstring($png);
-    $rgb = imagecolorat($im, $x, $y);
-
-    return sprintf('#%02X%02X%02X', ($rgb >> 16) & 0xFF, ($rgb >> 8) & 0xFF, $rgb & 0xFF);
-}
 
 beforeEach(function () {
     $this->episode = Episode::factory()->for(
@@ -47,14 +44,64 @@ it('paints the diagonal surfaces on the correct side of the edge', function () {
     expect(pixel($png, 140, 400))->not->toBe(pixel($png, 180, 400));
 });
 
-it('falls back to a default when the series omits a role the layout needs', function () {
+it('paints the default primary when the series omits the role', function () {
     $this->episode->series->update(['color_roles' => ['accent' => '#FF9D5C']]);
 
-    $png = app(ThumbnailRenderer::class)->render($this->episode);
+    $png = app(ThumbnailRenderer::class)->render($this->episode->fresh());
 
-    expect(getimagesizefromstring($png)[0])->toBe(1280);
+    expectPixelClose(
+        pixel($png, 100, 300),
+        composite(RenderContext::DEFAULT_COLORS['primary'], 0.94, backgroundPixel('grid-tall.png', 100, 300, 50, 50, 1.0))
+    );
 });
 
 it('reports no missing font for a family the catalog embeds', function () {
     expect(app(ThumbnailRenderer::class)->missingFonts($this->episode))->toBe([]);
+});
+
+it('fails loudly when the font probe returns an unusable payload', function (string $payload) {
+    $renderer = new ProgrammableThumbnailRenderer;
+    $renderer->probePayload = $payload;
+
+    expect(fn () => $renderer->missingFonts($this->episode))
+        ->toThrow(FontMismatchException::class, 'The font probe returned an unusable payload');
+})->with(['', 'null', 'false', '<html>crashed</html>', '"Anton"']);
+
+it('refuses to render when the probe names a family the browser did not resolve', function () {
+    $renderer = new ProgrammableThumbnailRenderer;
+    $renderer->probePayload = '["Anton"]';
+
+    expect($renderer->missingFonts($this->episode))->toBe(['Anton'])
+        ->and(fn () => $renderer->render($this->episode))
+        ->toThrow(FontMismatchException::class, 'Requested font(s) did not load: Anton');
+});
+
+it('tags every text zone with its layout key', function () {
+    $html = RenderContext::for($this->episode)->html();
+
+    foreach (array_keys(app(LayoutRegistry::class)->get('diagonal')->textBoxes) as $key) {
+        expect($html)->toContain('data-zone="'.$key.'"');
+    }
+});
+
+it('names the overflowing zone by its layout key', function () {
+    $renderer = new ProgrammableThumbnailRenderer;
+    $renderer->status = ['overflow' => ['number'], 'error' => null];
+
+    expect(fn () => $renderer->render($this->episode))
+        ->toThrow(AutofitException::class, 'Text overflowed its box in zone(s): number');
+});
+
+it('names the failing zone by its layout key', function () {
+    $renderer = new ProgrammableThumbnailRenderer;
+    $renderer->status = ['overflow' => [], 'error' => ['zone' => 'number', 'message' => 'boom']];
+
+    expect(fn () => $renderer->render($this->episode))
+        ->toThrow(AutofitException::class, 'Autofit script failed in zone [number]: boom');
+});
+
+it('applies the box letter spacing to the title zone', function () {
+    $html = RenderContext::for($this->episode)->html();
+
+    expect($html)->toContain('letter-spacing: 0.42px');
 });

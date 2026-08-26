@@ -12,5 +12,6 @@ readonly class TextBox
         public int $y,
         public int $capHeight,
         public ?int $maxWidth = null,
+        public ?float $letterSpacing = null,
     ) {}
 }

@@ -21,6 +21,7 @@
         object-fit: cover;
         object-position: {{ $episode->focal_x }}% {{ $episode->focal_y }}%;
         transform: scale({{ $episode->zoom }});
+        transform-origin: {{ $episode->focal_x }}% {{ $episode->focal_y }}%;
     }
 
     .shape { position: absolute; inset: 0; background: {{ $colors['primary'] }}; opacity: .94; }
@@ -53,11 +54,14 @@
     @foreach ($layout->textBoxes as $key => $box)
         <div class="zone {{ in_array($key, ['title', 'number']) ? 'zone--stroked' : '' }}"
              data-fit
+             data-zone="{{ $key }}"
              data-cap-height="{{ $box->capHeight }}"
              data-cap-ratio="{{ $capRatios[$box->fontRole] }}"
              data-max-width="{{ $box->maxWidth ?? '' }}"
+             data-letter-spacing="{{ $box->letterSpacing ?? '' }}"
              style="left: {{ $box->x }}px; top: {{ $box->y }}px;
                     color: {{ $colors[$box->colorRole] }};
+                    letter-spacing: {{ $box->letterSpacing ?? 0 }}px;
                     font-family: '{{ $fontNames[$box->fontRole] }}';">{{ $values[$key] }}</div>
     @endforeach
 

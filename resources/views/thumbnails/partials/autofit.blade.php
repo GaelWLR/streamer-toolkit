@@ -7,6 +7,8 @@
         const capHeight = parseFloat(el.dataset.capHeight);
         const capRatio = parseFloat(el.dataset.capRatio);
         const maxWidth = el.dataset.maxWidth ? parseFloat(el.dataset.maxWidth) : null;
+        const letterSpacing = el.dataset.letterSpacing ? parseFloat(el.dataset.letterSpacing) : 0;
+        const spacingWidth = letterSpacing * el.textContent.length;
 
         let size = capHeight / capRatio;
         el.style.fontSize = size + 'px';
@@ -17,7 +19,7 @@
                 if (width <= maxWidth) {
                     break;
                 }
-                size = size * (maxWidth / width);
+                size = size * Math.max(maxWidth - spacingWidth, 0) / Math.max(width - spacingWidth, 1e-6);
                 el.style.fontSize = size + 'px';
             }
 
@@ -29,7 +31,7 @@
 
     const run = () => {
         document.querySelectorAll('[data-fit]').forEach((el, index) => {
-            const key = String(index);
+            const key = el.dataset.zone || String(index);
 
             try {
                 fit(el, key);

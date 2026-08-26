@@ -18,7 +18,7 @@ class LayoutRegistry
                 width: 1280,
                 height: 720,
                 textBoxes: [
-                    'title' => new TextBox('title', 'display', 'accent', 27, 32, 92, 480),
+                    'title' => new TextBox('title', 'display', 'accent', 27, 32, 92, 480, 0.42),
                     'label' => new TextBox('label', 'label', 'text', 27, 150, 37),
                     'number' => new TextBox('episode_number', 'display', 'accent', 183, 165, 115),
                 ],

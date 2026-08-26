@@ -42,7 +42,12 @@ class RenderContext
 
         $zones = collect($this->layout->textBoxes)
             ->map(function (TextBox $box, string $key) use ($fontKeys, $values) {
-                $parts = [$box->capHeight, $box->maxWidth ?? '', $fontKeys[$box->fontRole] ?? ''];
+                $parts = [
+                    $box->capHeight,
+                    $box->maxWidth ?? '',
+                    $box->letterSpacing ?? '',
+                    $fontKeys[$box->fontRole] ?? '',
+                ];
 
                 if ($box->maxWidth !== null) {
                     array_unshift($parts, $values[$key] ?? '');
@@ -76,19 +81,27 @@ class RenderContext
         ])->render();
     }
 
-    private function backgroundUri(): ?string
+    private function backgroundUri(): string
     {
         $path = $this->episode->background_path;
 
-        if (! $path || ! Storage::disk('local')->exists($path)) {
-            return null;
+        if (! $path) {
+            throw new MissingBackgroundException(
+                "Episode [{$this->episode->id}] declares no background image."
+            );
+        }
+
+        if (! Storage::disk('local')->exists($path)) {
+            throw new MissingBackgroundException(
+                "Background image [{$path}] for episode [{$this->episode->id}] is missing from the [local] disk."
+            );
         }
 
         return 'data:'.Storage::disk('local')->mimeType($path)
-            .';base64,'.base64_encode(Storage::disk('local')->get($path));
+            .';base64,'.base64_encode((string) Storage::disk('local')->get($path));
     }
 
-    /** @return array<string, string> */
+    /** @return array<string, float> */
     private function capRatios(): array
     {
         return collect($this->fontKeys())
