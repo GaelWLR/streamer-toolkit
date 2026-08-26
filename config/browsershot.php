@@ -29,44 +29,29 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Remote Chrome Instance
+    | Chrome Binary Path
     |--------------------------------------------------------------------------
     |
-    | Chrome for Testing / puppeteer's bundled browser has no genuine Linux
-    | arm64 build, so the Sail PHP image does not run its own Chrome. Instead
-    | a dedicated "chrome" service (a native arm64 Chromium image) runs as a
-    | container on the same Docker network, with its DevTools protocol port
-    | exposed. Browsershot connects to it remotely via setRemoteInstance()
-    | instead of launching a local browser process.
-    |
-    | Chrome's DevTools HTTP endpoint refuses requests whose Host header is
-    | not an IP literal or "localhost", so the configured hostname must be
-    | resolved to an IP address (e.g. via gethostbyname()) before being
-    | passed to setRemoteInstance() — the Docker service name itself will
-    | be rejected.
+    | Absolute path to the Chromium executable Browsershot should launch.
+    | The Sail PHP image installs a genuine Linux arm64 Chromium build via
+    | Playwright and symlinks it to a stable location (see docker/8.3/Dockerfile),
+    | which this value points to.
     |
     */
 
-    'chrome' => [
-        'host' => env('BROWSERSHOT_CHROME_HOST', 'chrome'),
-        'port' => env('BROWSERSHOT_CHROME_PORT', 9222),
-    ],
+    'chrome_path' => env('BROWSERSHOT_CHROME_PATH', '/usr/local/bin/chromium'),
 
     /*
     |--------------------------------------------------------------------------
-    | Shared Temporary Directory
+    | No Sandbox
     |--------------------------------------------------------------------------
     |
-    | Browsershot writes the HTML it renders to a temporary file and points
-    | the browser at it via a file:// URL. Since the browser now runs in a
-    | separate "chrome" container, that file must be reachable at the same
-    | absolute path from both containers. The "chrome" service mounts this
-    | application's codebase read-only at the same path as the app
-    | container, so pointing Browsershot's temp directory at a path under
-    | storage/app makes the file visible to both.
+    | Chromium's own process sandbox requires unprivileged user namespaces,
+    | which the container runtime does not grant. Disable it so the browser
+    | can launch inside the Sail container.
     |
     */
 
-    'temp_path' => env('BROWSERSHOT_TEMP_PATH', storage_path('app/browsershot-tmp')),
+    'no_sandbox' => (bool) env('BROWSERSHOT_NO_SANDBOX', true),
 
 ];

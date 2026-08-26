@@ -22,23 +22,11 @@ it('captures a png through headless chrome', function () {
         $browsershot->setNpmBinary($npmBinary);
     }
 
-    // The rendered HTML is written to a temp file shared with the "chrome"
-    // container (see config/browsershot.php) so the remote browser can
-    // reach it via the same file:// path.
-    $browsershot->setCustomTempPath(config('browsershot.temp_path'));
+    $browsershot->setChromePath(config('browsershot.chrome_path'));
 
-    // Chrome for Testing has no genuine Linux arm64 build, so the Sail image
-    // does not run its own browser. Instead, connect to the "chrome" sidecar
-    // container over its DevTools protocol port. Its DevTools HTTP endpoint
-    // rejects a non-IP Host header, so the configured hostname is resolved
-    // to an IP address first.
-    $chromeHost = config('browsershot.chrome.host');
-    $chromePort = config('browsershot.chrome.port');
-    $chromeIp = gethostbyname($chromeHost);
-
-    expect($chromeIp)->not->toBe($chromeHost, "Could not resolve Chrome host [{$chromeHost}] to an IP address.");
-
-    $browsershot->setRemoteInstance($chromeIp, $chromePort);
+    if (config('browsershot.no_sandbox')) {
+        $browsershot->noSandbox();
+    }
 
     $browsershot->save($path);
 
