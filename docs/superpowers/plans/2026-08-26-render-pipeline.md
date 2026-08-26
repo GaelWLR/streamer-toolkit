@@ -1182,7 +1182,7 @@ use App\Models\Episode;
 use App\Models\Render;
 use App\Models\Series;
 use App\Rendering\SourceHash;
-use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 it('changes the source hash when the series theme changes', function () {
@@ -1226,12 +1226,12 @@ it('writes a png to the disk and marks the render done', function () {
 });
 
 it('queues one job per episode in a batch', function () {
-    Bus::fake();
+    Queue::fake();
     $series = Series::factory()->has(Episode::factory()->count(4))->create();
 
     $series->episodes->each(fn (Episode $e) => RenderThumbnail::dispatch($e));
 
-    Bus::assertDispatchedTimes(RenderThumbnail::class, 4);
+    Queue::assertPushed(RenderThumbnail::class, 4);
 });
 ```
 
