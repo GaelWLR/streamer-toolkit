@@ -817,6 +817,19 @@ git commit -m "feat(model): add series and episodes with tenancy and versioning"
 - Modify: `tests/Feature/SmokeTest.php` — consume the factory instead of wiring Browsershot inline
 - Test: `tests/Feature/Rendering/ThumbnailRendererTest.php`
 
+**Carried from Task 4's review (two Minors, promoted):** the autofit script currently fails
+silently in two ways, both against this project's stated rule that a wrong render must never
+pass quietly. First, when the bounded correction loop exhausts its attempts the text is left
+overflowing its box with no signal. Second, if `fit()` throws mid-loop the completion flag is
+never set and the caller sees only a bare Browsershot timeout, pointing nowhere near the cause.
+
+Fix both as part of this task: have the script collect overflowing zones into
+`window.__thumbFitOverflow` (an array of zone keys) and record a thrown error in
+`window.__thumbFitError` while still setting `window.__thumbFitDone`, so the wait always
+terminates. `ThumbnailRenderer` then reads both after the wait and throws a named exception
+naming the offending zone. Also fix `if (maxWidth)` to `if (maxWidth !== null)` so a zero
+max width is a real cap rather than silently unbounded.
+
 **Carried from Task 1's review (Important):** Task 1 left the Browsershot container wiring
 — custom temp path, host resolution, `setRemoteInstance()` — inline in `SmokeTest.php`, the
 only place in the repository that performs it. `ThumbnailRenderer` must NOT reimplement it.
