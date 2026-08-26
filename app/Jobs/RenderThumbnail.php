@@ -19,20 +19,25 @@ class RenderThumbnail implements ShouldQueue
 
     public function handle(ThumbnailRenderer $renderer): void
     {
-        $render = Render::create([
+        $render = new Render([
             'episode_id' => $this->episode->id,
             'layout_slug' => $this->episode->series->layout_slug,
-            'source_hash' => SourceHash::for($this->episode),
-            'status' => 'pending',
         ]);
+        $render->source_hash = SourceHash::for($this->episode);
+        $render->status = 'pending';
+        $render->save();
 
         try {
             $path = "series/{$this->episode->series_id}/episode-{$this->episode->id}.png";
             Storage::disk('renders')->put($path, $renderer->render($this->episode));
 
-            $render->update(['output_path' => $path, 'status' => 'done']);
+            $render->output_path = $path;
+            $render->status = 'done';
+            $render->save();
         } catch (Throwable $e) {
-            $render->update(['status' => 'failed', 'error' => $e->getMessage()]);
+            $render->status = 'failed';
+            $render->error = $e->getMessage();
+            $render->save();
 
             throw $e;
         }

@@ -23,7 +23,9 @@ class RenderContext
 
     public static function for(Episode $episode): self
     {
-        return new self($episode, LayoutRegistry::get($episode->series->layout_slug));
+        $layout = app(LayoutRegistry::class)->get($episode->series->layout_slug);
+
+        return new self($episode, $layout);
     }
 
     /**

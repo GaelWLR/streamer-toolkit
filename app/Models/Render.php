@@ -16,7 +16,7 @@ class Render extends Model
     /** @use HasFactory<RenderFactory> */
     use HasFactory;
 
-    protected $guarded = [];
+    protected $guarded = ['source_hash', 'status', 'output_path'];
 
     public function episode(): BelongsTo
     {

@@ -8,7 +8,7 @@ class SourceHash
 {
     public static function for(Episode $episode): string
     {
-        $layout = LayoutRegistry::get($episode->series->layout_slug);
+        $layout = app(LayoutRegistry::class)->get($episode->series->layout_slug);
 
         return hash('xxh128', implode(':', [
             $layout->slug,

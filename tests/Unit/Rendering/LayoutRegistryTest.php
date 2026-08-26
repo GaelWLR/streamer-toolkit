@@ -3,7 +3,7 @@
 use App\Rendering\LayoutRegistry;
 
 it('resolves the diagonal layout at youtube thumbnail size', function () {
-    $layout = LayoutRegistry::get('diagonal');
+    $layout = LayoutRegistry::default()->get('diagonal');
 
     expect($layout->slug)->toBe('diagonal')
         ->and($layout->version)->toBe(1)
@@ -12,14 +12,14 @@ it('resolves the diagonal layout at youtube thumbnail size', function () {
 });
 
 it('declares the roles it consumes', function () {
-    $layout = LayoutRegistry::get('diagonal');
+    $layout = LayoutRegistry::default()->get('diagonal');
 
     expect($layout->colorRoles)->toEqualCanonicalizing(['primary', 'accent', 'outline', 'text'])
         ->and($layout->fontRoles)->toEqualCanonicalizing(['display', 'label']);
 });
 
 it('declares text boxes without any font size', function () {
-    $title = LayoutRegistry::get('diagonal')->textBoxes['title'];
+    $title = LayoutRegistry::default()->get('diagonal')->textBoxes['title'];
 
     expect($title->field)->toBe('title')
         ->and($title->fontRole)->toBe('display')
@@ -31,5 +31,5 @@ it('declares text boxes without any font size', function () {
 });
 
 it('rejects an unknown layout', function () {
-    LayoutRegistry::get('nope');
+    LayoutRegistry::default()->get('nope');
 })->throws(InvalidArgumentException::class);

@@ -6,10 +6,12 @@ use InvalidArgumentException;
 
 class LayoutRegistry
 {
-    /** @return array<string, LayoutManifest> */
-    public static function all(): array
+    /** @param array<string, LayoutManifest> $layouts */
+    public function __construct(private readonly array $layouts) {}
+
+    public static function default(): self
     {
-        return [
+        return new self([
             'diagonal' => new LayoutManifest(
                 slug: 'diagonal',
                 version: 1,
@@ -24,12 +26,18 @@ class LayoutRegistry
                 fontRoles: ['display', 'label'],
                 view: 'thumbnails.diagonal',
             ),
-        ];
+        ]);
     }
 
-    public static function get(string $slug): LayoutManifest
+    /** @return array<string, LayoutManifest> */
+    public function all(): array
     {
-        return self::all()[$slug]
+        return $this->layouts;
+    }
+
+    public function get(string $slug): LayoutManifest
+    {
+        return $this->layouts[$slug]
             ?? throw new InvalidArgumentException("Unknown layout [{$slug}].");
     }
 }
