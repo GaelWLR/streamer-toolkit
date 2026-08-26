@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Rendering;
+
+use App\Models\Episode;
+use Illuminate\Support\Facades\Storage;
+
+class RenderContext
+{
+    public const DEFAULT_COLORS = [
+        'primary' => '#000000',
+        'accent' => '#FFFFFF',
+        'outline' => '#000000',
+        'text' => '#FFFFFF',
+    ];
+
+    public const DEFAULT_FONT = 'anton';
+
+    private function __construct(
+        public readonly Episode $episode,
+        public readonly LayoutManifest $layout,
+    ) {}
+
+    public static function for(Episode $episode): self
+    {
+        return new self($episode, LayoutRegistry::get($episode->series->layout_slug));
+    }
+
+    /** @return array<int, string> */
+    public function fontFamilies(): array
+    {
+        return array_values(array_unique($this->fontKeys()));
+    }
+
+    public function html(): string
+    {
+        return view($this->layout->view, [
+            'layout' => $this->layout,
+            'episode' => $this->episode,
+            'colors' => $this->colors(),
+            'fontNames' => $this->fontNames(),
+            'capRatios' => $this->capRatios(),
+            'fontFaces' => $this->fontFaces(),
+            'values' => $this->values(),
+            'backgroundUri' => $this->backgroundUri(),
+            'logoUri' => null,
+        ])->render();
+    }
+
+    private function backgroundUri(): ?string
+    {
+        $path = $this->episode->background_path;
+
+        if (! $path || ! Storage::disk('local')->exists($path)) {
+            return null;
+        }
+
+        return 'data:'.Storage::disk('local')->mimeType($path)
+            .';base64,'.base64_encode(Storage::disk('local')->get($path));
+    }
+
+    /** @return array<string, string> */
+    private function capRatios(): array
+    {
+        return collect($this->fontKeys())
+            ->map(fn (string $key) => FontCatalog::get($key)['capHeightRatio'])
+            ->all();
+    }
+
+    /** @return array<string, string> */
+    private function colors(): array
+    {
+        $declared = $this->episode->series->color_roles ?? [];
+
+        return collect($this->layout->colorRoles)
+            ->mapWithKeys(fn (string $role) => [
+                $role => $declared[$role] ?? self::DEFAULT_COLORS[$role] ?? '#FFFFFF',
+            ])
+            ->all();
+    }
+
+    private function fontFaces(): string
+    {
+        return collect($this->fontKeys())
+            ->unique()
+            ->map(fn (string $key) => FontCatalog::faceCss($key))
+            ->implode("\n");
+    }
+
+    /** @return array<string, string> */
+    private function fontKeys(): array
+    {
+        $declared = $this->episode->series->font_roles ?? [];
+
+        return collect($this->layout->fontRoles)
+            ->mapWithKeys(fn (string $role) => [$role => $declared[$role] ?? self::DEFAULT_FONT])
+            ->all();
+    }
+
+    /** @return array<string, string> */
+    private function fontNames(): array
+    {
+        return collect($this->fontKeys())
+            ->map(fn (string $key) => FontCatalog::get($key)['name'])
+            ->all();
+    }
+
+    /** @return array<string, string> */
+    private function values(): array
+    {
+        $source = [
+            'title' => $this->episode->series->title,
+            'episode_number' => $this->episode->number,
+            'label' => 'ÉPISODE',
+        ];
+
+        return collect($this->layout->textBoxes)
+            ->map(fn (TextBox $box) => $source[$box->field] ?? '')
+            ->all();
+    }
+}

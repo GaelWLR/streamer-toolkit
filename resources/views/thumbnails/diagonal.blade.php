@@ -1,6 +1,3 @@
-@php
-    $fitId = 'fit-'.uniqid();
-@endphp
 <!doctype html>
 <html>
 <head>
