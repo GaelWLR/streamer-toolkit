@@ -19,12 +19,7 @@ class Series extends Model
 
     protected $table = 'series';
 
-    protected $guarded = [];
-
-    protected static function booted(): void
-    {
-        static::updating(fn (Series $series) => $series->version = $series->getOriginal('version') + 1);
-    }
+    protected $guarded = ['user_id', 'version'];
 
     public function episodes(): HasMany
     {
@@ -39,6 +34,11 @@ class Series extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(fn (Series $series) => $series->version = $series->getOriginal('version') + 1);
     }
 
     protected function casts(): array

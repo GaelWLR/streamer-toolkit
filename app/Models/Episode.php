@@ -15,16 +15,16 @@ class Episode extends Model
     /** @use HasFactory<EpisodeFactory> */
     use HasFactory;
 
-    protected $guarded = [];
-
-    protected static function booted(): void
-    {
-        static::updating(fn (Episode $episode) => $episode->version = $episode->getOriginal('version') + 1);
-    }
+    protected $guarded = ['version'];
 
     public function series(): BelongsTo
     {
         return $this->belongsTo(Series::class);
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(fn (Episode $episode) => $episode->version = $episode->getOriginal('version') + 1);
     }
 
     protected function casts(): array

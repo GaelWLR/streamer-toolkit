@@ -38,3 +38,29 @@ it('cascades episodes from their series', function () {
 
     expect($series->episodes)->toHaveCount(3);
 });
+
+it('guards user_id and version from mass assignment on series', function () {
+    $series = new Series;
+    $series->fill(['user_id' => 999, 'version' => 50, 'name' => 'Blue Prince']);
+
+    expect($series->user_id)->toBeNull()
+        ->and($series->version)->toBeNull()
+        ->and($series->name)->toBe('Blue Prince');
+});
+
+it('guards version from mass assignment on episode', function () {
+    $episode = new Episode;
+    $episode->fill(['version' => 50, 'number' => '1']);
+
+    expect($episode->version)->toBeNull()
+        ->and($episode->number)->toBe('1');
+});
+
+it('prevents a user from viewing another users episode', function () {
+    $owner = User::factory()->create();
+    $stranger = User::factory()->create();
+    $episode = Episode::factory()->for(Series::factory()->for($owner))->create();
+
+    expect($owner->can('view', $episode))->toBeTrue()
+        ->and($stranger->can('view', $episode))->toBeFalse();
+});
