@@ -80,19 +80,19 @@ it('lists episodes in numeric order past nine', function () {
             ->where('episodes.2.number', '10'));
 });
 
-it('serves the episode background over a signed url instead of inlining it', function () {
+it('serves the episode background over the authenticated route instead of inlining it', function () {
     Storage::fake('backgrounds');
     $me = User::factory()->create();
     $series = Series::factory()->for($me)->create();
-    Episode::factory()->for($series)->create();
+    $episode = Episode::factory()->for($series)->create();
 
     $response = $this->actingAs($me)->get(route('series.show', $series));
     $page = json_decode(json_encode($response->viewData('page')), true);
     $backgroundUrl = $page['props']['episodes'][0]['background_url'];
 
-    expect($backgroundUrl)->not->toStartWith('data:');
+    expect($backgroundUrl)->toBe(route('episodes.background', $episode));
 
     $this->get($backgroundUrl)
         ->assertOk()
-        ->assertHeader('Content-Type', 'image/png');
+        ->assertHeader('Content-Type', 'image/jpeg');
 });

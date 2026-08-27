@@ -3,12 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Episode;
+use App\Support\BackgroundPreview;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class EpisodeBackgroundController extends Controller
 {
-    public function show(Episode $episode): StreamedResponse
+    public function show(Episode $episode, BackgroundPreview $preview): StreamedResponse
     {
         $this->authorize('view', $episode);
 
@@ -17,6 +18,6 @@ class EpisodeBackgroundController extends Controller
             404
         );
 
-        return Storage::disk('backgrounds')->response($episode->background_path);
+        return Storage::disk('backgrounds')->response($preview->generate($episode));
     }
 }
