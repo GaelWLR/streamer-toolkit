@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    Storage::fake('local');
+    Storage::fake('backgrounds');
 });
 
 function framed(string $fixture, int $focalX, int $focalY, float $zoom): Episode
@@ -33,10 +33,10 @@ it('refuses to render an episode that declares no background', function () {
 
 it('refuses to render when the background file is gone from the disk', function () {
     $episode = Episode::factory()->for(Series::factory())->create();
-    Storage::disk('local')->delete($episode->background_path);
+    Storage::disk('backgrounds')->delete($episode->background_path);
 
     expect(fn () => RenderContext::for($episode)->html())
-        ->toThrow(MissingBackgroundException::class, 'is missing from the [local] disk');
+        ->toThrow(MissingBackgroundException::class, 'is missing from the [backgrounds] disk');
 });
 
 it('marks the render failed rather than shipping a black thumbnail', function () {

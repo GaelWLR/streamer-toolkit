@@ -93,14 +93,14 @@ class RenderContext
             );
         }
 
-        if (! Storage::disk('local')->exists($path)) {
+        if (! Storage::disk('backgrounds')->exists($path)) {
             throw new MissingBackgroundException(
-                "Background image [{$path}] for episode [{$this->episode->id}] is missing from the [local] disk."
+                "Background image [{$path}] for episode [{$this->episode->id}] is missing from the [backgrounds] disk."
             );
         }
 
-        return 'data:'.Storage::disk('local')->mimeType($path)
-            .';base64,'.base64_encode((string) Storage::disk('local')->get($path));
+        return 'data:'.Storage::disk('backgrounds')->mimeType($path)
+            .';base64,'.base64_encode((string) Storage::disk('backgrounds')->get($path));
     }
 
     /** @return array<string, float> */

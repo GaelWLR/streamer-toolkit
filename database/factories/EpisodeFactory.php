@@ -50,8 +50,8 @@ class EpisodeFactory extends Factory
     {
         $path = 'episodes/'.$fixture;
 
-        if (! Storage::disk('local')->exists($path)) {
-            Storage::disk('local')->put($path, File::get(base_path('tests/Fixtures/backgrounds/'.$fixture)));
+        if (! Storage::disk('backgrounds')->exists($path)) {
+            Storage::disk('backgrounds')->put($path, File::get(base_path('tests/Fixtures/backgrounds/'.$fixture)));
         }
 
         return $path;

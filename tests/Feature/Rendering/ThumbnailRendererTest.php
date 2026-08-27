@@ -14,7 +14,7 @@ use Tests\Support\ProgrammableThumbnailRenderer;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    Storage::fake('local');
+    Storage::fake('backgrounds');
 
     $this->episode = Episode::factory()->for(
         Series::factory()->create([

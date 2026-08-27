@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreSeriesRequest;
 use App\Http\Requests\UpdateSeriesRequest;
+use App\Models\Episode;
 use App\Models\Series;
 use App\Rendering\FontCatalog;
 use App\Rendering\LayoutRegistry;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -46,6 +48,14 @@ class SeriesController extends Controller
     {
         return Inertia::render('series/Show', [
             'series' => $series,
+            'episodes' => $series->episodes()
+                ->orderBy('number')
+                ->get()
+                ->map(fn (Episode $episode) => [
+                    'id' => $episode->id,
+                    'number' => $episode->number,
+                    'background_url' => $this->backgroundDataUri($episode),
+                ]),
         ]);
     }
 
@@ -66,6 +76,16 @@ class SeriesController extends Controller
         $series->delete();
 
         return to_route('series.index');
+    }
+
+    private function backgroundDataUri(Episode $episode): ?string
+    {
+        if (! $episode->background_path || ! Storage::disk('backgrounds')->exists($episode->background_path)) {
+            return null;
+        }
+
+        return 'data:'.Storage::disk('backgrounds')->mimeType($episode->background_path)
+            .';base64,'.base64_encode((string) Storage::disk('backgrounds')->get($episode->background_path));
     }
 
     private function formOptions(): array

@@ -24,3 +24,9 @@ export type Series = {
     font_roles: FontRoles;
     episodes_count?: number;
 };
+
+export type Episode = {
+    id: number;
+    number: string;
+    background_url: string | null;
+};

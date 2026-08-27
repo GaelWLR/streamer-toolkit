@@ -66,6 +66,12 @@ return [
             'throw' => true,
         ],
 
+        'backgrounds' => [
+            'driver' => 'local',
+            'root' => storage_path('app/backgrounds'),
+            'throw' => true,
+        ],
+
     ],
 
     /*
