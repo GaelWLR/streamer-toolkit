@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use App\Rendering\SourceHash;
+use App\Support\BackgroundPreview;
 use Database\Factories\EpisodeFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * @property int $id
@@ -79,6 +81,7 @@ class Episode extends Model
 
     protected static function booted(): void
     {
+        static::deleting(fn (Episode $episode) => $episode->deleteFiles());
         static::updating(fn (Episode $episode) => $episode->version = (int) $episode->getOriginal('version') + 1);
     }
 
@@ -90,5 +93,22 @@ class Episode extends Model
             'focal_y' => 'integer',
             'zoom' => 'float',
         ];
+    }
+
+    /**
+     * The rows cascade in the database; the files do not. Without this the
+     * background, its preview and every render PNG survive the episode forever.
+     */
+    private function deleteFiles(): void
+    {
+        if ($this->background_path !== null) {
+            Storage::disk('backgrounds')->delete([$this->background_path, BackgroundPreview::pathFor($this)]);
+        }
+
+        $outputs = $this->renders()->whereNotNull('output_path')->pluck('output_path')->all();
+
+        if ($outputs !== []) {
+            Storage::disk('renders')->delete($outputs);
+        }
     }
 }

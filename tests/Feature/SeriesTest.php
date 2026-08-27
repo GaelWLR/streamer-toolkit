@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Episode;
+use App\Models\Render;
 use App\Models\Series;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -90,4 +91,42 @@ it('hands out episodes with their series and renders already loaded', function (
     });
 
     expect($queries)->toBe(0);
+});
+
+it('deletes the background, its preview and every render file with the episode', function () {
+    $series = Series::factory()->create();
+    $episode = Episode::factory()->for($series)->create();
+    $preview = $episode->background_path.'.preview.jpg';
+    Storage::disk('backgrounds')->put($preview, 'PREVIEW');
+    Storage::disk('renders')->put('out.png', 'PNGBYTES');
+    Render::factory()->for($episode)->create(['status' => 'done', 'output_path' => 'out.png']);
+
+    $backgroundPath = (string) $episode->background_path;
+    $episode->delete();
+
+    Storage::disk('backgrounds')->assertMissing($backgroundPath);
+    Storage::disk('backgrounds')->assertMissing($preview);
+    Storage::disk('renders')->assertMissing('out.png');
+});
+
+it('deletes every stored file with the series', function () {
+    $series = Series::factory()->create();
+    Storage::disk('backgrounds')->put($series->storageDirectory().'/bg.png', 'BACKGROUND');
+    Storage::disk('renders')->put($series->storageDirectory().'/out.png', 'PNGBYTES');
+
+    $directory = $series->storageDirectory();
+    $series->delete();
+
+    Storage::disk('backgrounds')->assertMissing($directory.'/bg.png');
+    Storage::disk('renders')->assertMissing($directory.'/out.png');
+});
+
+it('keeps another series files when one series is deleted', function () {
+    $kept = Series::factory()->create();
+    $removed = Series::factory()->create();
+    Storage::disk('renders')->put($kept->storageDirectory().'/out.png', 'PNGBYTES');
+
+    $removed->delete();
+
+    Storage::disk('renders')->assertExists($kept->storageDirectory().'/out.png');
 });

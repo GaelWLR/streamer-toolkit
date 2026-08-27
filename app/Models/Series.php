@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * @property int $id
@@ -92,6 +93,7 @@ class Series extends Model
 
     protected static function booted(): void
     {
+        static::deleting(fn (Series $series) => $series->deleteFiles());
         static::updating(fn (Series $series) => $series->version = (int) $series->getOriginal('version') + 1);
     }
 
@@ -102,5 +104,16 @@ class Series extends Model
             'color_roles' => 'array',
             'font_roles' => 'array',
         ];
+    }
+
+    /**
+     * Episodes cascade in the database, so their own deleting hook never fires
+     * here. The whole series directory goes on both disks instead, which also
+     * takes the background previews stored alongside their originals.
+     */
+    private function deleteFiles(): void
+    {
+        Storage::disk('backgrounds')->deleteDirectory($this->storageDirectory());
+        Storage::disk('renders')->deleteDirectory($this->storageDirectory());
     }
 }
