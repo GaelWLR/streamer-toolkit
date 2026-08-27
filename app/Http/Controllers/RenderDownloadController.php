@@ -17,7 +17,7 @@ class RenderDownloadController extends Controller
     {
         $this->authorize('view', $render->episode);
 
-        abort_unless($this->isDownloadable($render), 404);
+        abort_unless($render->isDownloadable(), 404);
 
         return Storage::disk('renders')->download($render->output_path, "episode-{$render->episode->number}.png");
     }
@@ -25,8 +25,6 @@ class RenderDownloadController extends Controller
     public function series(Series $series): BinaryFileResponse
     {
         $this->authorize('view', $series);
-
-        $series->loadMissing('episodes.renders');
 
         $zipPath = tempnam(sys_get_temp_dir(), 'renders-');
 
@@ -36,12 +34,11 @@ class RenderDownloadController extends Controller
         $includedCount = 0;
         $excluded = [];
 
-        foreach ($series->episodes as $episode) {
-            $episode->setRelation('series', $series);
+        foreach ($series->episodesWithContext() as $episode) {
             $render = $episode->currentRender();
 
-            if ($this->isDownloadable($render)) {
-                $zip->addFile(Storage::disk('renders')->path($render->output_path), "episode-{$episode->number}.png");
+            if ($render?->isDownloadable()) {
+                $zip->addFile(Storage::disk('renders')->path((string) $render->output_path), "episode-{$episode->number}.png");
                 $includedCount++;
 
                 continue;
@@ -73,19 +70,12 @@ class RenderDownloadController extends Controller
                 : 'la miniature actuelle est obsolète et doit être régénérée';
         }
 
-        return match ($render->status) {
-            'pending' => 'une régénération est en cours',
-            'failed' => 'le dernier rendu a échoué'.($render->error ? " ({$render->error})" : ''),
+        return match (true) {
+            $render->hasStalled() => "le rendu ne s'est jamais terminé, relancez la génération",
+            $render->status === 'pending' => 'une régénération est en cours',
+            $render->status === 'failed' => 'le dernier rendu a échoué'.($render->error ? " ({$render->error})" : ''),
             default => 'le fichier rendu est introuvable sur le disque',
         };
-    }
-
-    private function isDownloadable(?Render $render): bool
-    {
-        return $render
-            && $render->status === 'done'
-            && $render->output_path
-            && Storage::disk('renders')->exists($render->output_path);
     }
 
     /** @param  array<int, string>  $excluded */

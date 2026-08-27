@@ -11,10 +11,15 @@ use App\Rendering\SourceHash;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    Storage::fake('backgrounds');
+    Storage::fake('renders');
+    Storage::disk('renders')->put('x.png', 'PNGBYTES');
+
     // Isolates SourceHash from the real 'diagonal' layout's view dependency and
     // font files, which other, unrelated test files (RenderBatchTest) tamper
     // with and restore under try/finally. Under `--parallel` those files are
@@ -168,4 +173,66 @@ it('treats a concurrent writer marking the same episode pending as success, not 
     }
 
     Queue::assertPushed(RenderThumbnail::class, 1);
+});
+
+it('re-queues an episode whose render has been pending past the timeout', function () {
+    Queue::fake();
+    $series = Series::factory()->has(Episode::factory())->create();
+    $episode = $series->episodes->sole();
+    Render::factory()->for($episode)->create([
+        'source_hash' => SourceHash::for($episode),
+        'status' => 'pending',
+        'updated_at' => now()->subMinutes(Render::PENDING_TIMEOUT_MINUTES + 1),
+    ]);
+
+    expect(app(RegenerateSeries::class)->handle($series))->toBe(1);
+    Queue::assertPushed(RenderThumbnail::class, 1);
+});
+
+it('restarts the timeout clock when it re-queues a stalled render', function () {
+    Queue::fake();
+    $series = Series::factory()->has(Episode::factory())->create();
+    $episode = $series->episodes->sole();
+    $render = Render::factory()->for($episode)->create([
+        'source_hash' => SourceHash::for($episode),
+        'status' => 'pending',
+        'updated_at' => now()->subMinutes(Render::PENDING_TIMEOUT_MINUTES + 1),
+    ]);
+
+    app(RegenerateSeries::class)->handle($series);
+
+    expect($render->fresh()->updated_at?->gt(now()->subMinute()))->toBeTrue()
+        ->and($render->fresh()->hasStalled())->toBeFalse();
+});
+
+it('re-queues an episode whose done render file has vanished from the disk', function () {
+    Queue::fake();
+    $series = Series::factory()->has(Episode::factory())->create();
+    $episode = $series->episodes->sole();
+    Render::factory()->for($episode)->create([
+        'source_hash' => SourceHash::for($episode),
+        'status' => 'done',
+        'output_path' => 'gone.png',
+    ]);
+
+    expect(app(RegenerateSeries::class)->handle($series))->toBe(1);
+    Queue::assertPushed(RenderThumbnail::class, 1);
+});
+
+it('keeps a downloadable render available while a forced re-render is queued', function () {
+    Queue::fake();
+    $series = Series::factory()->has(Episode::factory())->create();
+    $episode = $series->episodes->sole();
+    $render = Render::factory()->for($episode)->create([
+        'source_hash' => SourceHash::for($episode),
+        'status' => 'done',
+        'output_path' => 'x.png',
+    ]);
+
+    expect(app(RegenerateSeries::class)->handle($series, force: true))->toBe(1);
+    Queue::assertPushed(RenderThumbnail::class, 1);
+
+    expect($render->fresh()->status)->toBe('done')
+        ->and($render->fresh()->output_path)->toBe('x.png')
+        ->and($render->fresh()->isDownloadable())->toBeTrue();
 });

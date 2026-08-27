@@ -24,7 +24,7 @@ class CreateEpisodesFromUploads
             ->sortBy(fn (UploadedFile $file) => $file->getClientOriginalName())
             ->values()
             ->map(function (UploadedFile $file) use ($series) {
-                $path = $file->store("series/{$series->id}", 'backgrounds');
+                $path = $file->store($series->storageDirectory(), 'backgrounds');
 
                 if ($path === false) {
                     throw new RuntimeException("Failed to store the uploaded background [{$file->getClientOriginalName()}].");

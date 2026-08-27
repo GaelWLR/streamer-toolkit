@@ -40,6 +40,21 @@ class Series extends Model
     }
 
     /**
+     * Episodes ready to answer currentRender(): their renders are eager loaded
+     * and their series relation points back at this instance. Every caller that
+     * reads a render status needs both, and a caller that forgets pays N lazy
+     * loads plus three file hashes per episode.
+     *
+     * @return Collection<int, Episode>
+     */
+    public function episodesWithContext(): Collection
+    {
+        $this->loadMissing('episodes.renders');
+
+        return $this->episodes->each(fn (Episode $episode) => $episode->setRelation('series', $this));
+    }
+
+    /**
      * @param  Builder<Series>  $query
      * @return Builder<Series>
      */
@@ -49,20 +64,24 @@ class Series extends Model
     }
 
     /**
-     * Episodes with no successful or in-flight render at their current source hash.
-     * A render already pending at the current hash counts as handled, so a
-     * second regeneration request does not re-queue work already in flight.
+     * Episodes with no downloadable and no in-flight render at their current
+     * source hash. A render already pending counts as handled so a second
+     * regeneration request does not re-queue work in flight — unless it has
+     * been pending past the timeout, in which case nothing is in flight and the
+     * episode must become re-queueable again.
      *
      * @return Collection<int, Episode>
      */
     public function staleEpisodes(): Collection
     {
-        $this->loadMissing('episodes.renders');
-
-        return $this->episodes
-            ->each(fn (Episode $episode) => $episode->setRelation('series', $this))
-            ->filter(fn (Episode $episode) => ! in_array($episode->currentRender()?->status, ['done', 'pending'], true))
+        return $this->episodesWithContext()
+            ->filter(fn (Episode $episode) => ! $episode->hasUsableRender())
             ->values();
+    }
+
+    public function storageDirectory(): string
+    {
+        return "series/{$this->id}";
     }
 
     /** @return BelongsTo<User, $this> */

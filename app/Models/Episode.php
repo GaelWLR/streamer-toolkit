@@ -42,6 +42,18 @@ class Episode extends Model
         return $this->renders->first(fn (Render $render) => $render->source_hash === $this->sourceHash());
     }
 
+    /**
+     * Whether this episode needs no further work: its current render is either
+     * downloadable or genuinely in flight. A render pending past the timeout is
+     * neither, so the episode becomes stale again and can be re-queued.
+     */
+    public function hasUsableRender(): bool
+    {
+        $render = $this->currentRender();
+
+        return $render !== null && ($render->isDownloadable() || $render->isPending());
+    }
+
     /** @return HasMany<Render, $this> */
     public function renders(): HasMany
     {

@@ -39,10 +39,21 @@ it('downloads one rendered thumbnail', function () {
     $render = Render::factory()->create(['status' => 'done', 'output_path' => 'a.png']);
     Storage::disk('renders')->put('a.png', 'PNGBYTES');
 
-    $this->actingAs($render->episode->series->user)
+    $response = $this->actingAs($render->episode->series->user)
         ->get(route('renders.download', $render))
         ->assertOk()
-        ->assertDownload();
+        ->assertDownload("episode-{$render->episode->number}.png");
+
+    expect($response->streamedContent())->toBe('PNGBYTES');
+});
+
+it('refuses to download a done render whose file has vanished from the disk', function () {
+    Storage::fake('renders');
+    $render = Render::factory()->create(['status' => 'done', 'output_path' => 'gone.png']);
+
+    $this->actingAs($render->episode->series->user)
+        ->get(route('renders.download', $render))
+        ->assertNotFound();
 });
 
 it('refuses to download a render that never succeeded', function () {
@@ -85,8 +96,10 @@ it('zips the render matching the current hash, not another done render for the s
     $episode = Episode::factory()->create();
     Storage::disk('renders')->put('old.png', 'OLD');
     Storage::disk('renders')->put('new.png', 'NEW');
-    Render::factory()->for($episode)->create(['source_hash' => str_repeat('9', 32), 'status' => 'done', 'output_path' => 'old.png']);
+    // The current row is created first so it also holds the LOWEST id: a
+    // recency-based selection would take the stale row below and ship 'OLD'.
     Render::factory()->for($episode)->create(['source_hash' => SourceHash::for($episode), 'status' => 'done', 'output_path' => 'new.png']);
+    Render::factory()->for($episode)->create(['source_hash' => str_repeat('9', 32), 'status' => 'done', 'output_path' => 'old.png']);
 
     $response = $this->actingAs($episode->series->user)
         ->get(route('series.renders.download', $episode->series))
@@ -189,6 +202,33 @@ it('omits the manifest when every episode is current', function () {
 
     expect($zip->numFiles)->toBe(2)
         ->and($zip->getFromName('manifest.txt'))->toBeFalse();
+
+    $zip->close();
+});
+
+it('lists a stalled episode in the manifest with the reason it never finished', function () {
+    Storage::fake('renders');
+    $series = Series::factory()->has(Episode::factory()->count(2))->create();
+    [$current, $stalled] = $series->episodes;
+
+    Storage::disk('renders')->put('current.png', 'CURRENT');
+    Render::factory()->for($current)->create(['source_hash' => SourceHash::for($current), 'status' => 'done', 'output_path' => 'current.png']);
+    Render::factory()->for($stalled)->create([
+        'source_hash' => SourceHash::for($stalled),
+        'status' => 'pending',
+        'updated_at' => now()->subMinutes(Render::PENDING_TIMEOUT_MINUTES + 1),
+    ]);
+
+    $response = $this->actingAs($series->user)
+        ->get(route('series.renders.download', $series))
+        ->assertOk();
+
+    $zip = new ZipArchive;
+    $zip->open($response->baseResponse->getFile()->getPathname());
+
+    expect($zip->getFromName('manifest.txt'))
+        ->toContain("Épisode {$stalled->number}")
+        ->toContain("ne s'est jamais terminé");
 
     $zip->close();
 });

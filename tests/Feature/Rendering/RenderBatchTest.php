@@ -168,11 +168,11 @@ it('marks a render stale once its sources move on', function () {
     $episode = Episode::factory()->for(Series::factory())->create();
     $render = Render::factory()->for($episode)->create(['source_hash' => SourceHash::for($episode)]);
 
-    expect($render->isStale())->toBeFalse();
+    expect($episode->currentRender()?->is($render))->toBeTrue();
 
     $episode->update(['number' => '14']);
 
-    expect($render->fresh()->isStale())->toBeTrue();
+    expect($episode->fresh()->load('renders')->currentRender())->toBeNull();
 });
 
 it('writes a png to the disk and marks the render done', function () {

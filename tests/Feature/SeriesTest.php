@@ -4,12 +4,14 @@ use App\Models\Episode;
 use App\Models\Series;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
     Storage::fake('backgrounds');
+    Storage::fake('renders');
 });
 
 it('stores role values as arrays', function () {
@@ -68,4 +70,24 @@ it('prevents a user from viewing another users episode', function () {
 
     expect($owner->can('view', $episode))->toBeTrue()
         ->and($stranger->can('view', $episode))->toBeFalse();
+});
+
+it('hands out episodes with their series and renders already loaded', function () {
+    $series = Series::factory()->has(Episode::factory()->count(2))->create();
+
+    $episodes = Series::findOrFail($series->id)->episodesWithContext();
+
+    $queries = 0;
+    DB::listen(function () use (&$queries) {
+        $queries++;
+    });
+
+    $episodes->each(function (Episode $episode) use ($series) {
+        expect($episode->relationLoaded('renders'))->toBeTrue()
+            ->and($episode->relationLoaded('series'))->toBeTrue()
+            ->and($episode->series->is($series))->toBeTrue()
+            ->and($episode->currentRender())->toBeNull();
+    });
+
+    expect($queries)->toBe(0);
 });

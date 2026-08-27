@@ -23,7 +23,7 @@ class RenderThumbnail implements ShouldQueue
         $render = $this->renderRow($hash);
 
         try {
-            $path = "series/{$this->episode->series_id}/episode-{$this->episode->id}-{$hash}.png";
+            $path = "{$this->episode->series->storageDirectory()}/episode-{$this->episode->id}-{$hash}.png";
             Storage::disk('renders')->put($path, $renderer->render($this->episode));
 
             $render->output_path = $path;

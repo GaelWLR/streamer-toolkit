@@ -30,11 +30,8 @@ class RenderController extends Controller
     {
         $this->authorize('view', $series);
 
-        $series->loadMissing('episodes.renders');
-        $series->episodes->each(fn ($episode) => $episode->setRelation('series', $series));
-
         return response()->json([
-            'episodes' => EpisodeStatusResource::collection($series->episodes),
+            'episodes' => EpisodeStatusResource::collection($series->episodesWithContext()),
         ]);
     }
 }

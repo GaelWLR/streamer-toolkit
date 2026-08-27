@@ -6,7 +6,6 @@ use App\Models\Episode;
 use App\Models\Render;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * @property-read Episode $resource
@@ -17,34 +16,42 @@ class EpisodeStatusResource extends JsonResource
     public function toArray(Request $request): array
     {
         $render = $this->resource->currentRender();
+        $status = $this->status($render);
 
         return [
             'id' => $this->resource->id,
             'number' => $this->resource->number,
-            'status' => $this->status($render),
-            'error' => $render?->error,
-            'download_url' => $render?->status === 'done' ? $this->downloadUrl($render) : null,
+            'status' => $status,
+            'error' => $status === 'stalled' ? $this->stalledReason() : $render?->error,
+            'download_url' => $render?->isDownloadable() ? route('renders.download', $render) : null,
         ];
     }
 
-    private function downloadUrl(Render $render): ?string
+    private function stalledReason(): string
     {
-        if (! $render->output_path || ! Storage::disk('renders')->exists($render->output_path)) {
-            return null;
-        }
-
-        return route('renders.download', $render);
+        return 'Le rendu ne s’est jamais terminé (worker arrêté ou job perdu). Relancez la génération.';
     }
 
+    /**
+     * A render row saying "done" whose file is gone is reported as needing
+     * generation, never as done: the same isDownloadable() answer the zip and
+     * the download route use, so the page can never claim an artefact the rest
+     * of the app refuses to hand over.
+     */
     private function status(?Render $render): string
     {
         if (! $render) {
             return $this->resource->renders->isEmpty() ? 'missing' : 'stale';
         }
 
-        return match ($render->status) {
-            'done' => 'done',
-            'failed' => 'failed',
+        if ($render->hasStalled()) {
+            return 'stalled';
+        }
+
+        return match (true) {
+            $render->isDownloadable() => 'done',
+            $render->status === 'failed' => 'failed',
+            $render->status === 'done' => 'missing',
             default => 'pending',
         };
     }

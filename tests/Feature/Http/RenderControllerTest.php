@@ -17,6 +17,7 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     Storage::fake('backgrounds');
     Storage::fake('renders');
+    Storage::disk('renders')->put('x.png', 'PNGBYTES');
 
     // Isolates SourceHash from the real 'diagonal' layout's view dependency and
     // font files, which other, unrelated test files (RenderBatchTest) tamper
@@ -179,4 +180,70 @@ it('forbids viewing render status for another user series', function () {
     $this->actingAs(User::factory()->create())
         ->getJson(route('series.renders.status', $series))
         ->assertForbidden();
+});
+
+it('reports a render pending past the timeout as stalled, with a reason', function () {
+    $series = Series::factory()->has(Episode::factory())->create();
+    $episode = $series->episodes->sole();
+    Render::factory()->for($episode)->create([
+        'source_hash' => SourceHash::for($episode),
+        'status' => 'pending',
+        'updated_at' => now()->subMinutes(Render::PENDING_TIMEOUT_MINUTES + 1),
+    ]);
+
+    $response = $this->actingAs($series->user)->getJson(route('series.renders.status', $series))
+        ->assertOk()
+        ->assertJsonPath('episodes.0.status', 'stalled');
+
+    expect($response->json('episodes.0.error'))->toContain('Relancez la génération');
+});
+
+it('still reports a freshly queued render as pending', function () {
+    $series = Series::factory()->has(Episode::factory())->create();
+    $episode = $series->episodes->sole();
+    Render::factory()->for($episode)->create([
+        'source_hash' => SourceHash::for($episode),
+        'status' => 'pending',
+        'updated_at' => now()->subMinutes(Render::PENDING_TIMEOUT_MINUTES - 1),
+    ]);
+
+    $this->actingAs($series->user)->getJson(route('series.renders.status', $series))
+        ->assertOk()
+        ->assertJsonPath('episodes.0.status', 'pending');
+});
+
+it('reports a done render whose file has vanished as needing generation, not as done', function () {
+    $series = Series::factory()->has(Episode::factory())->create();
+    $episode = $series->episodes->sole();
+    Render::factory()->for($episode)->create([
+        'source_hash' => SourceHash::for($episode),
+        'status' => 'done',
+        'output_path' => 'gone.png',
+    ]);
+
+    $this->actingAs($series->user)->getJson(route('series.renders.status', $series))
+        ->assertOk()
+        ->assertJsonPath('episodes.0.status', 'missing')
+        ->assertJsonPath('episodes.0.download_url', null);
+});
+
+it('keeps the download link on a good render while a forced re-render is queued', function () {
+    Queue::fake();
+    $series = Series::factory()->has(Episode::factory())->create();
+    $episode = $series->episodes->sole();
+    Render::factory()->for($episode)->create([
+        'source_hash' => SourceHash::for($episode),
+        'status' => 'done',
+        'output_path' => 'x.png',
+    ]);
+
+    $this->actingAs($series->user)
+        ->post(route('series.renders.store', $series), ['force' => true])
+        ->assertRedirect();
+
+    $response = $this->actingAs($series->user)->getJson(route('series.renders.status', $series))
+        ->assertOk()
+        ->assertJsonPath('episodes.0.status', 'done');
+
+    expect($response->json('episodes.0.download_url'))->not->toBeNull();
 });
