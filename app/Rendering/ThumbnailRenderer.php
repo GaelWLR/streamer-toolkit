@@ -62,12 +62,25 @@ class ThumbnailRenderer
         return cache()->remember(
             'fit-guard:'.$context->fitSignature(),
             now()->addHour(),
-            fn () => json_decode(
-                $this->browsershotFor($context, $html)->evaluate(
-                    'JSON.stringify({overflow: window.__thumbFitOverflow || [], error: window.__thumbFitError || null})'
-                ),
-                true
-            )
+            function () use ($context, $html) {
+                $result = $this->probeFit($context, $html);
+                $decoded = json_decode($result, true);
+
+                if (! is_array($decoded) || ! array_key_exists('overflow', $decoded) || ! array_key_exists('error', $decoded)) {
+                    throw new AutofitException(
+                        'The autofit probe returned an unusable payload: '.var_export($result, true)
+                    );
+                }
+
+                return $decoded;
+            }
+        );
+    }
+
+    protected function probeFit(RenderContext $context, string $html): string
+    {
+        return $this->browsershotFor($context, $html)->evaluate(
+            'JSON.stringify({overflow: window.__thumbFitOverflow || [], error: window.__thumbFitError || null})'
         );
     }
 

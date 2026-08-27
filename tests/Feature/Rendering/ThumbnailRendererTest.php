@@ -76,6 +76,14 @@ it('refuses to render when the probe names a family the browser did not resolve'
         ->toThrow(FontMismatchException::class, 'Requested font(s) did not load: Anton');
 });
 
+it('fails loudly when the autofit probe returns an unusable payload', function (string $payload) {
+    $renderer = new ProgrammableThumbnailRenderer;
+    $renderer->fitPayload = $payload;
+
+    expect(fn () => $renderer->render($this->episode))
+        ->toThrow(AutofitException::class, 'The autofit probe returned an unusable payload');
+})->with(['', 'null', 'false', '<html>crashed</html>', '"pending"', '{"overflow": []}', '{"error": null}']);
+
 it('tags every text zone with its layout key', function () {
     $html = RenderContext::for($this->episode)->html();
 
