@@ -8,6 +8,7 @@ use App\Models\Series;
 use App\Rendering\LayoutManifest;
 use App\Rendering\LayoutRegistry;
 use App\Rendering\SourceHash;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 
@@ -53,7 +54,11 @@ it('queues only the episodes whose render is stale', function () {
     ]));
 
     $moved = $series->episodes->first();
-    $moved->update(['number' => '99']);
+    // Outside EpisodeFactory's 1-999 range so this can never collide with a
+    // sibling episode's factory-generated number under the (series_id,
+    // number) unique index — that collision is real, not theoretical: it
+    // fired intermittently under --parallel when this used '99'.
+    $moved->update(['number' => '9999']);
 
     expect(app(RegenerateSeries::class)->handle($series->fresh()))->toBe(1);
     Queue::assertPushed(RenderThumbnail::class, 1);
@@ -125,9 +130,42 @@ it('dispatches the specific episode whose render is stale, not just some episode
     ]));
 
     $moved = $series->episodes->first();
-    $moved->update(['number' => '99']);
+    // Outside EpisodeFactory's 1-999 range so this can never collide with a
+    // sibling episode's factory-generated number under the (series_id,
+    // number) unique index — that collision is real, not theoretical: it
+    // fired intermittently under --parallel when this used '99'.
+    $moved->update(['number' => '9999']);
 
     app(RegenerateSeries::class)->handle($series->fresh());
 
     Queue::assertPushed(RenderThumbnail::class, fn (RenderThumbnail $job) => $job->episode->is($moved));
+});
+
+it('treats a concurrent writer marking the same episode pending as success, not a 500', function () {
+    Queue::fake();
+    $series = Series::factory()->has(Episode::factory())->create();
+    $episode = $series->episodes->sole();
+
+    $event = 'eloquent.saving: '.Render::class;
+
+    Render::getEventDispatcher()->listen($event, function (Render $render) use ($episode) {
+        if ($render->exists || $render->episode_id !== $episode->id) {
+            return null;
+        }
+
+        throw new UniqueConstraintViolationException(
+            'sqlite',
+            'insert into "renders" ...',
+            [],
+            new PDOException('UNIQUE constraint failed: renders.episode_id, renders.source_hash')
+        );
+    });
+
+    try {
+        expect(fn () => app(RegenerateSeries::class)->handle($series))->not->toThrow(UniqueConstraintViolationException::class);
+    } finally {
+        Render::getEventDispatcher()->forget($event);
+    }
+
+    Queue::assertPushed(RenderThumbnail::class, 1);
 });

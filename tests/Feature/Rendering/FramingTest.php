@@ -4,6 +4,8 @@ use App\Jobs\RenderThumbnail;
 use App\Models\Episode;
 use App\Models\Render;
 use App\Models\Series;
+use App\Rendering\LayoutManifest;
+use App\Rendering\LayoutRegistry;
 use App\Rendering\MissingBackgroundException;
 use App\Rendering\RenderContext;
 use App\Rendering\ThumbnailRenderer;
@@ -24,7 +26,35 @@ function framed(string $fixture, int $focalX, int $focalY, float $zoom): Episode
         ->create();
 }
 
+/**
+ * Only for tests here that expect a MissingBackgroundException before any
+ * pixel is produced: they never inspect rendered output, so they gain
+ * nothing from the real font and view-dependency files and lose nothing by
+ * not reading them. Isolating them removes their exposure to the race
+ * described in RenderBatchTest, where those same shared files are mutated
+ * in place by a hash test running concurrently under --parallel. The pixel
+ * comparison tests below this are NOT isolated: they need the real font to
+ * render faithfully, so they keep the (bounded, documented) exposure.
+ */
+function isolateFromSharedRenderAssets(): void
+{
+    app()->instance(LayoutRegistry::class, new LayoutRegistry([
+        'diagonal' => new LayoutManifest(
+            slug: 'diagonal',
+            version: 1,
+            width: 1280,
+            height: 720,
+            textBoxes: [],
+            colorRoles: [],
+            fontRoles: [],
+            view: 'thumbnails.diagonal',
+            viewDependencies: [],
+        ),
+    ]));
+}
+
 it('refuses to render an episode that declares no background', function () {
+    isolateFromSharedRenderAssets();
     $episode = Episode::factory()->for(Series::factory())->withoutBackground()->create();
 
     expect(fn () => RenderContext::for($episode)->html())
@@ -32,6 +62,7 @@ it('refuses to render an episode that declares no background', function () {
 });
 
 it('refuses to render when the background file is gone from the disk', function () {
+    isolateFromSharedRenderAssets();
     $episode = Episode::factory()->for(Series::factory())->create();
     Storage::disk('backgrounds')->delete($episode->background_path);
 
@@ -40,6 +71,7 @@ it('refuses to render when the background file is gone from the disk', function 
 });
 
 it('marks the render failed rather than shipping a black thumbnail', function () {
+    isolateFromSharedRenderAssets();
     Storage::fake('renders');
     $episode = Episode::factory()->for(Series::factory())->withoutBackground()->create();
 

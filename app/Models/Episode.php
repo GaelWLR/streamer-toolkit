@@ -31,15 +31,15 @@ class Episode extends Model
 
     protected $guarded = ['version'];
 
+    private ?string $sourceHash = null;
+
     /**
      * The render matching this episode's current source hash, if any.
      * A stale or missing render, or one at a different hash, returns null.
      */
     public function currentRender(): ?Render
     {
-        $hash = SourceHash::for($this);
-
-        return $this->renders->first(fn (Render $render) => $render->source_hash === $hash);
+        return $this->renders->first(fn (Render $render) => $render->source_hash === $this->sourceHash());
     }
 
     /** @return HasMany<Render, $this> */
@@ -52,6 +52,17 @@ class Episode extends Model
     public function series(): BelongsTo
     {
         return $this->belongsTo(Series::class);
+    }
+
+    /**
+     * The current SourceHash for this episode, computed once and cached on the
+     * instance: staleEpisodes() and RegenerateSeries both need it for the same
+     * episode within a single request, and it is a handful of file hashes.
+     * Assumes the episode is not mutated between calls on the same instance.
+     */
+    public function sourceHash(): string
+    {
+        return $this->sourceHash ??= SourceHash::for($this);
     }
 
     protected static function booted(): void

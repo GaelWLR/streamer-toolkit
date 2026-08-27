@@ -113,21 +113,43 @@ it('changes the source hash when a view dependency constant changes', function (
 });
 
 it('changes the source hash when a view dependency partial changes', function () {
+    // Isolated the same way as the layout-view-file test above: mutates a
+    // private, test-owned partial instead of the real, shared
+    // thumbnails.partials.autofit file. That file is read by every other
+    // test computing a SourceHash for the default layout, so tampering with
+    // it in place raced those reads under --parallel and produced an
+    // intermittent hash mismatch in unrelated test files.
     $episode = Episode::factory()->for(Series::factory())->create();
-    $path = View::getFinder()->find('thumbnails.partials.autofit');
-    $original = File::get($path);
+    $directory = storage_path('framework/testing/layout-views');
+
+    File::ensureDirectoryExists($directory);
+    File::put($directory.'/dependency-probe.blade.php', 'the first partial');
+    View::addNamespace('layout-under-test', $directory);
+
+    $original = app(LayoutRegistry::class)->get($episode->series->layout_slug);
+    app()->instance(LayoutRegistry::class, new LayoutRegistry([
+        $original->slug => rebuiltManifest($original, viewDependencies: ['layout-under-test::dependency-probe']),
+    ]));
+
     $before = SourceHash::for($episode);
+    File::put($directory.'/dependency-probe.blade.php', 'the second partial');
 
     try {
-        File::put($path, $original.'/* tampered */');
-
         expect(SourceHash::for($episode))->not->toBe($before);
     } finally {
-        File::put($path, $original);
+        File::deleteDirectory($directory);
     }
 });
 
 it('changes the source hash when a font file changes', function () {
+    // Unlike the layout view above, FontCatalog::path() has no seam to redirect
+    // to an isolated fixture: 'anton' is the only registered font and its path
+    // is a hardcoded resource_path(), not swappable via the container. This
+    // still mutates the real, shared font file in place; the window is as
+    // tight as the two hash computations around it allow, but it remains a
+    // residual, bounded exposure under --parallel for any other test that
+    // computes a real SourceHash concurrently. Closing it fully would need a
+    // config- or DI-driven font path resolver in FontCatalog.
     $episode = Episode::factory()->for(Series::factory())->create();
     $path = FontCatalog::path('anton');
     $glyphs = File::get($path);
