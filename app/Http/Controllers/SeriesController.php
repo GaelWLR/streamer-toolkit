@@ -11,7 +11,6 @@ use App\Rendering\LayoutRegistry;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\URL;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -86,7 +85,7 @@ class SeriesController extends Controller
             return null;
         }
 
-        return URL::signedRoute('storage.backgrounds', ['path' => $episode->background_path], absolute: false);
+        return route('episodes.background', $episode);
     }
 
     /**

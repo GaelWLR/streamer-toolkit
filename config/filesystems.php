@@ -71,8 +71,6 @@ return [
         'backgrounds' => [
             'driver' => 'local',
             'root' => storage_path('app/backgrounds'),
-            'url' => '/backgrounds',
-            'serve' => true,
             'throw' => true,
         ],
 
