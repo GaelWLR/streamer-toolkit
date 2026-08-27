@@ -4,10 +4,10 @@ namespace App\Http\Resources;
 
 use App\Models\Episode;
 use App\Models\Render;
-use App\Rendering\SourceHash;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 
 /**
  * @property-read Episode $resource
@@ -17,33 +17,24 @@ class EpisodeStatusResource extends JsonResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
-        $render = $this->currentRender();
+        $render = $this->resource->currentRender();
 
         return [
             'id' => $this->resource->id,
             'number' => $this->resource->number,
-            'background_url' => $this->dataUri('backgrounds', $this->resource->background_path),
             'status' => $this->status($render),
             'error' => $render?->error,
-            'download_url' => $render?->status === 'done' ? $this->dataUri('renders', $render->output_path) : null,
+            'download_url' => $render?->status === 'done' ? $this->downloadUrl($render) : null,
         ];
     }
 
-    private function currentRender(): ?Render
+    private function downloadUrl(Render $render): ?string
     {
-        $hash = SourceHash::for($this->resource);
-
-        return $this->resource->renders->first(fn (Render $render) => $render->source_hash === $hash);
-    }
-
-    private function dataUri(string $disk, ?string $path): ?string
-    {
-        if (! $path || ! Storage::disk($disk)->exists($path)) {
+        if (! $render->output_path || ! Storage::disk('renders')->exists($render->output_path)) {
             return null;
         }
 
-        return 'data:'.Storage::disk($disk)->mimeType($path)
-            .';base64,'.base64_encode((string) Storage::disk($disk)->get($path));
+        return URL::signedRoute('storage.renders', ['path' => $render->output_path], absolute: false);
     }
 
     private function status(?Render $render): string

@@ -5,6 +5,8 @@ use App\Models\Episode;
 use App\Models\Render;
 use App\Models\Series;
 use App\Models\User;
+use App\Rendering\LayoutManifest;
+use App\Rendering\LayoutRegistry;
 use App\Rendering\SourceHash;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -15,9 +17,42 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     Storage::fake('backgrounds');
     Storage::fake('renders');
+
+    // Isolates SourceHash from the real 'diagonal' layout's view dependency and
+    // font files, which other, unrelated test files (RenderBatchTest) tamper
+    // with and restore under try/finally. Under `--parallel` those files are
+    // shared across worker processes, so a hash computed here can race a
+    // concurrent write/restore in another worker and intermittently mismatch.
+    app()->instance(LayoutRegistry::class, new LayoutRegistry([
+        'diagonal' => new LayoutManifest(
+            slug: 'diagonal',
+            version: 1,
+            width: 1280,
+            height: 720,
+            textBoxes: [],
+            colorRoles: [],
+            fontRoles: [],
+            view: 'thumbnails.diagonal',
+            viewDependencies: [],
+        ),
+    ]));
 });
 
 it('queues renders for the stale episodes of the signed-in user series', function () {
+    Queue::fake();
+    $series = Series::factory()->has(Episode::factory()->count(2))->create();
+    $episodes = $series->episodes;
+
+    $this->actingAs($series->user)
+        ->post(route('series.renders.store', $series))
+        ->assertRedirect();
+
+    Queue::assertPushed(RenderThumbnail::class, 2);
+    Queue::assertPushed(RenderThumbnail::class, fn (RenderThumbnail $job) => $job->episode->is($episodes[0]));
+    Queue::assertPushed(RenderThumbnail::class, fn (RenderThumbnail $job) => $job->episode->is($episodes[1]));
+});
+
+it('marks a newly queued episode pending before any worker runs it', function () {
     Queue::fake();
     $series = Series::factory()->has(Episode::factory()->count(2))->create();
 
@@ -25,7 +60,20 @@ it('queues renders for the stale episodes of the signed-in user series', functio
         ->post(route('series.renders.store', $series))
         ->assertRedirect();
 
-    Queue::assertPushed(RenderThumbnail::class, 2);
+    $this->actingAs($series->user)->getJson(route('series.renders.status', $series))
+        ->assertOk()
+        ->assertJsonPath('episodes.0.status', 'pending')
+        ->assertJsonPath('episodes.1.status', 'pending');
+});
+
+it('does not re-queue an episode whose render is already pending', function () {
+    Queue::fake();
+    $series = Series::factory()->has(Episode::factory())->create();
+
+    $this->actingAs($series->user)->post(route('series.renders.store', $series))->assertRedirect();
+    $this->actingAs($series->user)->post(route('series.renders.store', $series))->assertRedirect();
+
+    Queue::assertPushed(RenderThumbnail::class, 1);
 });
 
 it('forces every episode to re-render when asked', function () {
@@ -76,7 +124,10 @@ it('reports a done status with a download url once the render succeeds', functio
         ->assertOk()
         ->assertJsonPath('episodes.0.status', 'done');
 
-    expect($response->json('episodes.0.download_url'))->toStartWith('data:image/png;base64,');
+    $downloadUrl = $response->json('episodes.0.download_url');
+    expect($downloadUrl)->not->toBeNull()->not->toStartWith('data:');
+
+    $this->get($downloadUrl)->assertOk();
 });
 
 it('reports a pending status while a render is queued', function () {

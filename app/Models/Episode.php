@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Rendering\SourceHash;
 use Database\Factories\EpisodeFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -29,6 +30,17 @@ class Episode extends Model
     use HasFactory;
 
     protected $guarded = ['version'];
+
+    /**
+     * The render matching this episode's current source hash, if any.
+     * A stale or missing render, or one at a different hash, returns null.
+     */
+    public function currentRender(): ?Render
+    {
+        $hash = SourceHash::for($this);
+
+        return $this->renders->first(fn (Render $render) => $render->source_hash === $hash);
+    }
 
     /** @return HasMany<Render, $this> */
     public function renders(): HasMany

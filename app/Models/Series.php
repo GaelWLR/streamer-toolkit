@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Rendering\SourceHash;
 use Database\Factories\SeriesFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -50,7 +49,9 @@ class Series extends Model
     }
 
     /**
-     * Episodes with no successful render at their current source hash.
+     * Episodes with no successful or in-flight render at their current source hash.
+     * A render already pending at the current hash counts as handled, so a
+     * second regeneration request does not re-queue work already in flight.
      *
      * @return Collection<int, Episode>
      */
@@ -60,9 +61,7 @@ class Series extends Model
 
         return $this->episodes
             ->each(fn (Episode $episode) => $episode->setRelation('series', $this))
-            ->filter(fn (Episode $episode) => ! $episode->renders->contains(
-                fn (Render $render) => $render->source_hash === SourceHash::for($episode) && $render->status === 'done'
-            ))
+            ->filter(fn (Episode $episode) => ! in_array($episode->currentRender()?->status, ['done', 'pending'], true))
             ->values();
     }
 

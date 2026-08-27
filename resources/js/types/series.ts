@@ -36,7 +36,6 @@ export type RenderStatus = 'pending' | 'done' | 'failed' | 'stale' | 'missing';
 export type EpisodeStatus = {
     id: number;
     number: string;
-    background_url: string | null;
     status: RenderStatus;
     error: string | null;
     download_url: string | null;

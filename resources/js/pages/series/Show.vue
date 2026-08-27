@@ -103,6 +103,13 @@ const staleCount = computed(
         ).length ?? 0,
 );
 
+const hasPending = computed(
+    () =>
+        statuses.value?.some(
+            (episodeStatus) => episodeStatus.status === 'pending',
+        ) ?? false,
+);
+
 function statusFor(episode: Episode): EpisodeStatus | undefined {
     return statuses.value?.find(
         (episodeStatus) => episodeStatus.id === episode.id,
@@ -124,17 +131,17 @@ function poll() {
             pollTimer = null;
         }
 
-        if (
-            statuses.value?.some(
-                (episodeStatus) => episodeStatus.status === 'pending',
-            )
-        ) {
+        if (hasPending.value) {
             pollTimer = setTimeout(poll, 2000);
         }
     });
 }
 
 function generate() {
+    if (hasPending.value) {
+        return;
+    }
+
     generating.value = true;
     router.post(
         storeRenders(props.series).url,
@@ -228,8 +235,8 @@ onBeforeUnmount(() => {
                     {{ staleCount > 1 ? 'miniatures' : 'miniature' }} à mettre à
                     jour
                 </p>
-                <Button :disabled="generating" @click="generate">
-                    <Spinner v-if="generating" class="size-4" />
+                <Button :disabled="generating || hasPending" @click="generate">
+                    <Spinner v-if="generating || hasPending" class="size-4" />
                     Générer
                 </Button>
             </div>
