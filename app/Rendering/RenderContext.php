@@ -16,6 +16,8 @@ class RenderContext
 
     public const DEFAULT_FONT = 'anton';
 
+    public const EPISODE_LABEL = 'ÉPISODE';
+
     private function __construct(
         public readonly Episode $episode,
         public readonly LayoutManifest $layout,
@@ -153,7 +155,7 @@ class RenderContext
         $source = [
             'title' => $this->episode->series->title,
             'episode_number' => $this->episode->number,
-            'label' => 'ÉPISODE',
+            'label' => self::EPISODE_LABEL,
         ];
 
         return collect($this->layout->textBoxes)

@@ -1,6 +1,7 @@
 <?php
 
 use App\Rendering\LayoutRegistry;
+use App\Rendering\RenderContext;
 
 it('resolves the diagonal layout at youtube thumbnail size', function () {
     $layout = LayoutRegistry::default()->get('diagonal');
@@ -16,6 +17,13 @@ it('declares the roles it consumes', function () {
 
     expect($layout->colorRoles)->toEqualCanonicalizing(['primary', 'accent', 'outline', 'text'])
         ->and($layout->fontRoles)->toEqualCanonicalizing(['display', 'label']);
+});
+
+it('declares the view dependencies its render actually depends on', function () {
+    $layout = LayoutRegistry::default()->get('diagonal');
+
+    expect($layout->viewDependencies)->toContain('thumbnails.partials.autofit')
+        ->and($layout->viewDependencies)->toContain(RenderContext::EPISODE_LABEL);
 });
 
 it('declares text boxes without any font size', function () {

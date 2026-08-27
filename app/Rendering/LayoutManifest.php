@@ -9,6 +9,7 @@ readonly class LayoutManifest
      * @param  array<int, string>  $colorRoles
      * @param  array<int, string>  $fontRoles
      * @param  view-string  $view
+     * @param  array<int, string>  $viewDependencies  Blade partials and constants the render actually depends on, beyond $view itself.
      */
     public function __construct(
         public string $slug,
@@ -19,5 +20,6 @@ readonly class LayoutManifest
         public array $colorRoles,
         public array $fontRoles,
         public string $view,
+        public array $viewDependencies = [],
     ) {}
 }

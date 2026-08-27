@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\View;
 
 uses(RefreshDatabase::class);
 
-function rebuiltManifest(LayoutManifest $layout, ?int $version = null, ?string $view = null): LayoutManifest
+function rebuiltManifest(LayoutManifest $layout, ?int $version = null, ?string $view = null, ?array $viewDependencies = null): LayoutManifest
 {
     return new LayoutManifest(
         slug: $layout->slug,
@@ -30,6 +30,7 @@ function rebuiltManifest(LayoutManifest $layout, ?int $version = null, ?string $
         colorRoles: $layout->colorRoles,
         fontRoles: $layout->fontRoles,
         view: $view ?? $layout->view,
+        viewDependencies: $viewDependencies ?? $layout->viewDependencies,
     );
 }
 
@@ -92,6 +93,33 @@ it('changes the source hash when the layout view file changes', function () {
         expect(SourceHash::for($episode))->not->toBe($before);
     } finally {
         File::deleteDirectory($directory);
+    }
+});
+
+it('changes the source hash when a view dependency constant changes', function () {
+    $episode = Episode::factory()->for(Series::factory())->create();
+    $original = app(LayoutRegistry::class)->get($episode->series->layout_slug);
+    $before = SourceHash::for($episode);
+
+    app()->instance(LayoutRegistry::class, new LayoutRegistry([
+        $original->slug => rebuiltManifest($original, viewDependencies: ['ÉPISODE (v2)']),
+    ]));
+
+    expect(SourceHash::for($episode->fresh()))->not->toBe($before);
+});
+
+it('changes the source hash when a view dependency partial changes', function () {
+    $episode = Episode::factory()->for(Series::factory())->create();
+    $path = View::getFinder()->find('thumbnails.partials.autofit');
+    $original = File::get($path);
+    $before = SourceHash::for($episode);
+
+    try {
+        File::put($path, $original.'/* tampered */');
+
+        expect(SourceHash::for($episode))->not->toBe($before);
+    } finally {
+        File::put($path, $original);
     }
 });
 

@@ -25,6 +25,10 @@ class LayoutRegistry
                 colorRoles: ['primary', 'accent', 'outline', 'text'],
                 fontRoles: ['display', 'label'],
                 view: 'thumbnails.diagonal',
+                viewDependencies: [
+                    'thumbnails.partials.autofit',
+                    RenderContext::EPISODE_LABEL,
+                ],
             ),
         ]);
     }
