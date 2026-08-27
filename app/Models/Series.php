@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Rendering\SourceHash;
 use Database\Factories\SeriesFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -46,6 +47,23 @@ class Series extends Model
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
         return $query->where('user_id', $user->id);
+    }
+
+    /**
+     * Episodes with no successful render at their current source hash.
+     *
+     * @return Collection<int, Episode>
+     */
+    public function staleEpisodes(): Collection
+    {
+        $this->loadMissing('episodes.renders');
+
+        return $this->episodes
+            ->each(fn (Episode $episode) => $episode->setRelation('series', $this))
+            ->filter(fn (Episode $episode) => ! $episode->renders->contains(
+                fn (Render $render) => $render->source_hash === SourceHash::for($episode) && $render->status === 'done'
+            ))
+            ->values();
     }
 
     /** @return BelongsTo<User, $this> */

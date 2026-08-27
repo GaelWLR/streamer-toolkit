@@ -1,14 +1,39 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Spinner } from '@/components/ui/spinner';
 import { destroy } from '@/routes/episodes';
-import { store } from '@/routes/series/episodes';
 import { index, show } from '@/routes/series';
-import type { Episode, Series } from '@/types';
+import { store } from '@/routes/series/episodes';
+import {
+    status as fetchRenderStatus,
+    store as storeRenders,
+} from '@/routes/series/renders';
+import type { Episode, EpisodeStatus, RenderStatus, Series } from '@/types';
+
+const STATUS_LABELS: Record<RenderStatus, string> = {
+    pending: 'En cours',
+    done: 'Généré',
+    failed: 'Échec',
+    stale: 'À régénérer',
+    missing: 'À générer',
+};
+
+const STATUS_VARIANTS: Record<
+    RenderStatus,
+    'default' | 'secondary' | 'destructive' | 'outline'
+> = {
+    pending: 'secondary',
+    done: 'default',
+    failed: 'destructive',
+    stale: 'outline',
+    missing: 'outline',
+};
 
 type Props = {
     series: Series;
@@ -66,6 +91,73 @@ function submit() {
         },
     });
 }
+
+const statuses = ref<EpisodeStatus[] | null>(null);
+const generating = ref(false);
+let pollTimer: ReturnType<typeof setTimeout> | null = null;
+
+const staleCount = computed(
+    () =>
+        statuses.value?.filter(
+            (episodeStatus) => episodeStatus.status !== 'done',
+        ).length ?? 0,
+);
+
+function statusFor(episode: Episode): EpisodeStatus | undefined {
+    return statuses.value?.find(
+        (episodeStatus) => episodeStatus.id === episode.id,
+    );
+}
+
+async function fetchStatuses() {
+    const response = await fetch(fetchRenderStatus(props.series).url, {
+        headers: { Accept: 'application/json' },
+    });
+    const data = await response.json();
+    statuses.value = data.episodes;
+}
+
+function poll() {
+    fetchStatuses().finally(() => {
+        if (pollTimer) {
+            clearTimeout(pollTimer);
+            pollTimer = null;
+        }
+
+        if (
+            statuses.value?.some(
+                (episodeStatus) => episodeStatus.status === 'pending',
+            )
+        ) {
+            pollTimer = setTimeout(poll, 2000);
+        }
+    });
+}
+
+function generate() {
+    generating.value = true;
+    router.post(
+        storeRenders(props.series).url,
+        { force: false },
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                generating.value = false;
+                poll();
+            },
+        },
+    );
+}
+
+onMounted(() => {
+    poll();
+});
+
+onBeforeUnmount(() => {
+    if (pollTimer) {
+        clearTimeout(pollTimer);
+    }
+});
 </script>
 
 <template>
@@ -130,6 +222,18 @@ function submit() {
         </Card>
 
         <div v-if="episodes.length" class="flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-4">
+                <p class="text-sm text-muted-foreground">
+                    {{ staleCount }}
+                    {{ staleCount > 1 ? 'miniatures' : 'miniature' }} à mettre à
+                    jour
+                </p>
+                <Button :disabled="generating" @click="generate">
+                    <Spinner v-if="generating" class="size-4" />
+                    Générer
+                </Button>
+            </div>
+
             <Card v-for="episode in episodes" :key="episode.id">
                 <CardContent class="flex items-center gap-4">
                     <img
@@ -140,11 +244,43 @@ function submit() {
                     />
                     <div v-else class="h-16 w-28 rounded-md bg-muted" />
 
-                    <span class="font-medium"
-                        >Épisode {{ episode.number }}</span
-                    >
+                    <div class="flex flex-col gap-1">
+                        <span class="font-medium"
+                            >Épisode {{ episode.number }}</span
+                        >
+                        <span
+                            v-if="statusFor(episode)?.status === 'failed'"
+                            class="text-sm text-destructive"
+                        >
+                            {{ statusFor(episode)?.error }}
+                        </span>
+                    </div>
 
                     <div class="ml-auto flex items-center gap-2">
+                        <Badge
+                            v-if="statusFor(episode)"
+                            :variant="
+                                STATUS_VARIANTS[statusFor(episode)!.status]
+                            "
+                        >
+                            <Spinner
+                                v-if="statusFor(episode)?.status === 'pending'"
+                                class="size-3"
+                            />
+                            {{ STATUS_LABELS[statusFor(episode)!.status] }}
+                        </Badge>
+                        <Button
+                            v-if="statusFor(episode)?.download_url"
+                            as-child
+                            variant="secondary"
+                            size="sm"
+                        >
+                            <a
+                                :href="statusFor(episode)!.download_url!"
+                                :download="`episode-${episode.number}.png`"
+                                >Télécharger</a
+                            >
+                        </Button>
                         <Button
                             variant="destructive"
                             size="sm"

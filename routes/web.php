@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\EpisodeController;
+use App\Http\Controllers\RenderController;
 use App\Http\Controllers\SeriesController;
 use Illuminate\Support\Facades\Route;
 
@@ -12,6 +13,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('series', SeriesController::class);
     Route::post('series/{series}/episodes', [EpisodeController::class, 'store'])->name('series.episodes.store');
     Route::delete('episodes/{episode}', [EpisodeController::class, 'destroy'])->name('episodes.destroy');
+    Route::post('series/{series}/renders', [RenderController::class, 'store'])->name('series.renders.store');
+    Route::get('series/{series}/renders/status', [RenderController::class, 'status'])->name('series.renders.status');
 });
 
 require __DIR__.'/settings.php';

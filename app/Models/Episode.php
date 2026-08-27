@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use Database\Factories\EpisodeFactory;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property int $id
@@ -17,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property float $zoom
  * @property int $version
  * @property-read Series $series
+ * @property-read Collection<int, Render> $renders
  *
  * @use HasFactory<EpisodeFactory>
  */
@@ -26,6 +29,12 @@ class Episode extends Model
     use HasFactory;
 
     protected $guarded = ['version'];
+
+    /** @return HasMany<Render, $this> */
+    public function renders(): HasMany
+    {
+        return $this->hasMany(Render::class);
+    }
 
     /** @return BelongsTo<Series, $this> */
     public function series(): BelongsTo
