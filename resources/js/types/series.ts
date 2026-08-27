@@ -1,0 +1,26 @@
+export type ColorRoles = Record<string, string>;
+
+export type FontRoles = Record<string, string>;
+
+export type LayoutOption = {
+    slug: string;
+    width: number;
+    height: number;
+    colorRoles: string[];
+    fontRoles: string[];
+};
+
+export type FontOption = {
+    key: string;
+    name: string;
+};
+
+export type Series = {
+    id: number;
+    name: string;
+    title: string;
+    layout_slug: string;
+    color_roles: ColorRoles;
+    font_roles: FontRoles;
+    episodes_count?: number;
+};
