@@ -8,7 +8,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\In;
 
-class StoreSeriesRequest extends FormRequest
+class SeriesRequest extends FormRequest
 {
     /** @return array<string, array<int, string|In>> */
     public function rules(): array

@@ -1,6 +1,7 @@
 <?php
 
 use App\Rendering\BrowsershotFactory;
+use Illuminate\Support\Facades\Route;
 
 use function Pest\Laravel\get;
 
@@ -19,4 +20,11 @@ it('captures a png through headless chrome', function () {
     expect(file_exists($path))->toBeTrue();
     [$w, $h] = getimagesize($path);
     expect($w)->toBe(100)->and($h)->toBe(50);
+});
+
+it('registers no auto-served route for the local disk', function () {
+    // `serve => true` publishes an unauthenticated route over the whole disk.
+    // Nothing tenant-owned lives on `local` today, but that same auto-registered
+    // route opened the tenancy hole twice on this branch.
+    expect(Route::has('storage.local'))->toBeFalse();
 });

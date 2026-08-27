@@ -2,8 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\StoreSeriesRequest;
-use App\Http\Requests\UpdateSeriesRequest;
+use App\Http\Requests\SeriesRequest;
 use App\Models\Episode;
 use App\Models\Series;
 use App\Rendering\FontCatalog;
@@ -36,7 +35,7 @@ class SeriesController extends Controller
         return Inertia::render('series/Form', $this->formOptions());
     }
 
-    public function store(StoreSeriesRequest $request): RedirectResponse
+    public function store(SeriesRequest $request): RedirectResponse
     {
         $series = new Series($request->validated());
         $series->user_id = $request->user()->id;
@@ -65,7 +64,7 @@ class SeriesController extends Controller
         return Inertia::render('series/Form', [...$this->formOptions(), 'series' => $series]);
     }
 
-    public function update(UpdateSeriesRequest $request, Series $series): RedirectResponse
+    public function update(SeriesRequest $request, Series $series): RedirectResponse
     {
         $series->update($request->validated());
 

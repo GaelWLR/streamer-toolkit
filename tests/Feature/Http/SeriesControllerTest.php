@@ -25,9 +25,10 @@ it('offers the roles declared by the chosen layout', function () {
 
     $this->actingAs($me)->get(route('series.create'))
         ->assertInertia(fn ($page) => $page
-            ->has('layouts.0.colorRoles', 4)
-            ->has('layouts.0.fontRoles', 2)
-            ->has('fonts'));
+            ->where('layouts.0.slug', 'diagonal')
+            ->where('layouts.0.colorRoles', ['primary', 'accent', 'outline', 'text'])
+            ->where('layouts.0.fontRoles', ['display', 'label'])
+            ->where('fonts.0.key', 'anton'));
 });
 
 it('stores a series owned by the signed-in user', function () {
