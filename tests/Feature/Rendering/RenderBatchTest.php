@@ -154,6 +154,28 @@ it('reuses one row and one file when the same sources are rendered twice', funct
         ->and(Storage::disk('renders')->allFiles())->toHaveCount(1);
 });
 
+it('keeps the existing artefact when a same-hash re-render fails', function () {
+    Storage::fake('renders');
+    $episode = Episode::factory()->for(Series::factory())->create();
+
+    (new RenderThumbnail($episode))->handle(stubRenderer());
+    $render = Render::where('episode_id', $episode->id)->sole();
+    $path = $render->output_path;
+
+    $renderer = Mockery::mock(ThumbnailRenderer::class);
+    $renderer->shouldReceive('render')
+        ->once()
+        ->andThrow(new AutofitException('Text overflowed its box in zone(s): title'));
+
+    expect(fn () => (new RenderThumbnail($episode))->handle($renderer))
+        ->toThrow(AutofitException::class);
+
+    $render = $render->fresh();
+    expect($render->status)->toBe('failed')
+        ->and($render->output_path)->toBe($path)
+        ->and(Storage::disk('renders')->exists($render->output_path))->toBeTrue();
+});
+
 it('keeps a row and a file of its own for every source hash', function () {
     Storage::fake('renders');
     $episode = Episode::factory()->for(Series::factory())->create();

@@ -47,8 +47,6 @@ class RenderThumbnail implements ShouldQueue
             ],
             [
                 'layout_slug' => $this->episode->series->layout_slug,
-                'output_path' => null,
-                'status' => 'pending',
                 'error' => null,
             ],
         ));
