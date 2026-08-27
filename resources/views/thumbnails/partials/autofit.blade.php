@@ -14,7 +14,7 @@
         el.style.fontSize = size + 'px';
 
         if (maxWidth !== null) {
-            for (let attempt = 0; attempt < 3; attempt += 1) {
+            for (let attempt = 0; attempt < 2; attempt += 1) {
                 const width = el.getBoundingClientRect().width;
                 if (width <= maxWidth) {
                     break;

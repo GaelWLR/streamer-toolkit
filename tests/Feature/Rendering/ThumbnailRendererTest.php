@@ -113,3 +113,15 @@ it('applies the box letter spacing to the title zone', function () {
 
     expect($html)->toContain('letter-spacing: 0.42px');
 });
+
+it('fails loudly with the offending zone named when the autofit correction cannot converge', function () {
+    $episode = Episode::factory()->for(
+        Series::factory()->create([
+            'title' => str_repeat('A', 1200),
+            'layout_slug' => 'diagonal',
+        ])
+    )->create();
+
+    expect(fn () => app(ThumbnailRenderer::class)->render($episode))
+        ->toThrow(AutofitException::class, 'Text overflowed its box in zone(s): title');
+});
