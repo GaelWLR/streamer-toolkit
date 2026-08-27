@@ -19,6 +19,10 @@ use Illuminate\Support\Facades\View;
 
 uses(RefreshDatabase::class);
 
+beforeEach(function () {
+    Storage::fake('local');
+});
+
 function rebuiltManifest(LayoutManifest $layout, ?int $version = null, ?string $view = null, ?array $viewDependencies = null): LayoutManifest
 {
     return new LayoutManifest(

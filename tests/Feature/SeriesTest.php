@@ -4,8 +4,13 @@ use App\Models\Episode;
 use App\Models\Series;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    Storage::fake('local');
+});
 
 it('stores role values as arrays', function () {
     $series = Series::factory()->create([

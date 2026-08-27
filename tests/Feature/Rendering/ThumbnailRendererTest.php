@@ -8,11 +8,14 @@ use App\Rendering\LayoutRegistry;
 use App\Rendering\RenderContext;
 use App\Rendering\ThumbnailRenderer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\ProgrammableThumbnailRenderer;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    Storage::fake('local');
+
     $this->episode = Episode::factory()->for(
         Series::factory()->create([
             'title' => 'BLUE PRINCE',

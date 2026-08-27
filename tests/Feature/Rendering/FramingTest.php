@@ -12,6 +12,10 @@ use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
+beforeEach(function () {
+    Storage::fake('local');
+});
+
 function framed(string $fixture, int $focalX, int $focalY, float $zoom): Episode
 {
     return Episode::factory()
