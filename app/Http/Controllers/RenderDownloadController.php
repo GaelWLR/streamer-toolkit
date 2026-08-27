@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Render;
 use App\Models\Series;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -34,9 +33,10 @@ class RenderDownloadController extends Controller
         $zip->open($zipPath, ZipArchive::OVERWRITE);
 
         foreach ($series->episodes as $episode) {
-            $render = $this->latestDownloadableRender($episode->renders);
+            $episode->setRelation('series', $series);
+            $render = $episode->currentRender();
 
-            if (! $render) {
+            if (! $this->isDownloadable($render)) {
                 continue;
             }
 
@@ -57,13 +57,5 @@ class RenderDownloadController extends Controller
             && $render->status === 'done'
             && $render->output_path
             && Storage::disk('renders')->exists($render->output_path);
-    }
-
-    /** @param  Collection<int, Render>  $renders */
-    private function latestDownloadableRender(Collection $renders): ?Render
-    {
-        return $renders
-            ->sortByDesc('id')
-            ->first(fn (Render $render) => $this->isDownloadable($render));
     }
 }
