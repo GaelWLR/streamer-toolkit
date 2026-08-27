@@ -242,22 +242,40 @@ onBeforeUnmount(() => {
                     {{ staleCount > 1 ? 'miniatures' : 'miniature' }} à mettre à
                     jour
                 </p>
-                <div class="flex items-center gap-2">
-                    <Button v-if="hasAnyDownload" as-child variant="secondary">
-                        <a :href="downloadSeriesRenders(series).url">
-                            Tout télécharger
-                        </a>
-                    </Button>
-                    <Button
-                        :disabled="generating || hasPending"
-                        @click="generate"
+                <div class="flex flex-col items-end gap-1">
+                    <div class="flex items-center gap-2">
+                        <Button
+                            v-if="hasAnyDownload"
+                            as-child
+                            variant="secondary"
+                        >
+                            <a :href="downloadSeriesRenders(series).url">
+                                Tout télécharger
+                            </a>
+                        </Button>
+                        <Button
+                            :disabled="generating || hasPending"
+                            @click="generate"
+                        >
+                            <Spinner
+                                v-if="generating || hasPending"
+                                class="size-4"
+                            />
+                            Générer
+                        </Button>
+                    </div>
+                    <p
+                        v-if="hasAnyDownload && staleCount > 0"
+                        class="text-xs text-muted-foreground"
                     >
-                        <Spinner
-                            v-if="generating || hasPending"
-                            class="size-4"
-                        />
-                        Générer
-                    </Button>
+                        {{ staleCount }}
+                        {{
+                            staleCount > 1
+                                ? 'miniatures ne seront pas incluses'
+                                : 'miniature ne sera pas incluse'
+                        }}
+                        dans le zip (voir le manifeste inclus)
+                    </p>
                 </div>
             </div>
 
