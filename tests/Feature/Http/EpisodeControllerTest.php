@@ -3,6 +3,7 @@
 use App\Models\Episode;
 use App\Models\Series;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -16,11 +17,22 @@ it('creates one episode per uploaded image, numbered in filename order', functio
     $this->actingAs($series->user)->post(route('series.episodes.store', $series), [
         'backgrounds' => [
             UploadedFile::fake()->image('ep-02.jpg', 1920, 1080),
-            UploadedFile::fake()->image('ep-01.jpg', 1920, 1080),
+            UploadedFile::fake()->image('ep-01.jpg', 1280, 720),
         ],
     ])->assertRedirect();
 
-    expect($series->episodes()->orderBy('number')->pluck('number')->all())->toBe(['1', '2']);
+    $episodes = $series->episodes()->orderBy('id')->get();
+    expect($episodes->pluck('number')->all())->toBe(['1', '2']);
+
+    [$firstWidth, $firstHeight] = getimagesizefromstring(
+        (string) Storage::disk('backgrounds')->get($episodes[0]->background_path)
+    );
+    [$secondWidth, $secondHeight] = getimagesizefromstring(
+        (string) Storage::disk('backgrounds')->get($episodes[1]->background_path)
+    );
+
+    expect([$firstWidth, $firstHeight])->toBe([1280, 720])
+        ->and([$secondWidth, $secondHeight])->toBe([1920, 1080]);
 });
 
 it('continues numbering after the existing episodes', function () {
@@ -33,6 +45,86 @@ it('continues numbering after the existing episodes', function () {
     ]);
 
     expect($series->episodes()->orderByDesc('id')->first()->number)->toBe('8');
+});
+
+it('continues numbering numerically once the series has ten or more episodes', function () {
+    Storage::fake('backgrounds');
+    $series = Series::factory()->create();
+
+    foreach (range(1, 10) as $number) {
+        Episode::factory()->for($series)->create(['number' => (string) $number]);
+    }
+
+    $this->actingAs($series->user)->post(route('series.episodes.store', $series), [
+        'backgrounds' => [UploadedFile::fake()->image('next.jpg', 1920, 1080)],
+    ])->assertRedirect();
+
+    expect($series->episodes()->orderByRaw('CAST(number AS INTEGER)')->pluck('number')->all())
+        ->toBe(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11']);
+});
+
+it('retries once a unique-index collision fires instead of surfacing it to the caller', function () {
+    Storage::fake('backgrounds');
+    $series = Series::factory()->create();
+
+    $remainingFailures = 1;
+    $event = 'eloquent.saving: '.Episode::class;
+
+    Episode::getEventDispatcher()->listen($event, function (Episode $episode) use ($series, &$remainingFailures) {
+        if ($episode->exists || $episode->series_id !== $series->id || $remainingFailures <= 0) {
+            return null;
+        }
+
+        $remainingFailures--;
+
+        throw new UniqueConstraintViolationException(
+            'sqlite',
+            'insert into "episodes" ...',
+            [],
+            new PDOException('UNIQUE constraint failed: episodes.series_id, episodes.number')
+        );
+    });
+
+    try {
+        $this->actingAs($series->user)->post(route('series.episodes.store', $series), [
+            'backgrounds' => [UploadedFile::fake()->image('racing.jpg', 1920, 1080)],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+    } finally {
+        Episode::getEventDispatcher()->forget($event);
+    }
+
+    expect($remainingFailures)->toBe(0)
+        ->and($series->episodes()->pluck('number')->all())->toBe(['1']);
+});
+
+it('gives up gracefully once the collision keeps happening on every attempt', function () {
+    Storage::fake('backgrounds');
+    $series = Series::factory()->create();
+
+    $event = 'eloquent.saving: '.Episode::class;
+
+    Episode::getEventDispatcher()->listen($event, function (Episode $episode) use ($series) {
+        if ($episode->exists || $episode->series_id !== $series->id) {
+            return null;
+        }
+
+        throw new UniqueConstraintViolationException(
+            'sqlite',
+            'insert into "episodes" ...',
+            [],
+            new PDOException('UNIQUE constraint failed: episodes.series_id, episodes.number')
+        );
+    });
+
+    try {
+        $this->actingAs($series->user)->post(route('series.episodes.store', $series), [
+            'backgrounds' => [UploadedFile::fake()->image('racing.jpg', 1920, 1080)],
+        ])->assertRedirect()->assertSessionHasErrors('backgrounds');
+    } finally {
+        Episode::getEventDispatcher()->forget($event);
+    }
+
+    expect($series->episodes()->count())->toBe(0);
 });
 
 it('stores the background on the backgrounds disk', function () {

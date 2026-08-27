@@ -4,31 +4,71 @@ namespace App\Actions;
 
 use App\Models\Episode;
 use App\Models\Series;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 class CreateEpisodesFromUploads
 {
+    private const MAX_ATTEMPTS = 3;
+
     /**
      * @param  array<int, UploadedFile>  $files
      * @return Collection<int, Episode>
      */
     public function handle(Series $series, array $files): Collection
     {
-        $next = ((int) $series->episodes()->max('number')) + 1;
-
-        return collect($files)
+        $paths = collect($files)
             ->sortBy(fn (UploadedFile $file) => $file->getClientOriginalName())
             ->values()
-            ->map(function (UploadedFile $file) use ($series, &$next) {
-                $episode = new Episode([
-                    'number' => (string) $next++,
-                    'background_path' => $file->store("series/{$series->id}", 'backgrounds'),
-                ]);
-                $episode->series()->associate($series);
-                $episode->save();
+            ->map(function (UploadedFile $file) use ($series) {
+                $path = $file->store("series/{$series->id}", 'backgrounds');
 
-                return $episode;
+                if ($path === false) {
+                    throw new RuntimeException("Failed to store the uploaded background [{$file->getClientOriginalName()}].");
+                }
+
+                return $path;
             });
+
+        return $this->createEpisodes($series, $paths);
+    }
+
+    /**
+     * Numbering reads the current max then inserts, so two uploads racing on the
+     * same series can compute the same next number. The unique index on
+     * (series_id, number) rejects the collision instead of silently duplicating
+     * it; retrying re-reads a fresh max and resolves it without surfacing the
+     * constraint violation to the caller.
+     *
+     * @param  Collection<int, string>  $paths
+     * @return Collection<int, Episode>
+     */
+    private function createEpisodes(Series $series, Collection $paths, int $attempt = 1): Collection
+    {
+        try {
+            return DB::transaction(function () use ($series, $paths) {
+                $next = ((int) $series->episodes()->lockForUpdate()->max(DB::raw('CAST(number AS INTEGER)'))) + 1;
+
+                return $paths->map(function (string $path) use ($series, &$next) {
+                    $episode = new Episode([
+                        'number' => (string) $next++,
+                        'background_path' => $path,
+                    ]);
+                    $episode->series()->associate($series);
+                    $episode->save();
+
+                    return $episode;
+                });
+            });
+        } catch (UniqueConstraintViolationException $exception) {
+            if ($attempt >= self::MAX_ATTEMPTS) {
+                throw $exception;
+            }
+
+            return $this->createEpisodes($series, $paths, $attempt + 1);
+        }
     }
 }

@@ -1,8 +1,10 @@
 <?php
 
+use App\Models\Episode;
 use App\Models\Series;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
@@ -60,4 +62,37 @@ it('forbids editing another user series', function () {
     $this->actingAs(User::factory()->create())
         ->get(route('series.edit', $series))
         ->assertForbidden();
+});
+
+it('lists episodes in numeric order past nine', function () {
+    Storage::fake('backgrounds');
+    $me = User::factory()->create();
+    $series = Series::factory()->for($me)->create();
+    Episode::factory()->for($series)->create(['number' => '10']);
+    Episode::factory()->for($series)->create(['number' => '2']);
+    Episode::factory()->for($series)->create(['number' => '1']);
+
+    $this->actingAs($me)->get(route('series.show', $series))
+        ->assertInertia(fn ($page) => $page
+            ->component('series/Show')
+            ->where('episodes.0.number', '1')
+            ->where('episodes.1.number', '2')
+            ->where('episodes.2.number', '10'));
+});
+
+it('serves the episode background over a signed url instead of inlining it', function () {
+    Storage::fake('backgrounds');
+    $me = User::factory()->create();
+    $series = Series::factory()->for($me)->create();
+    Episode::factory()->for($series)->create();
+
+    $response = $this->actingAs($me)->get(route('series.show', $series));
+    $page = json_decode(json_encode($response->viewData('page')), true);
+    $backgroundUrl = $page['props']['episodes'][0]['background_url'];
+
+    expect($backgroundUrl)->not->toStartWith('data:');
+
+    $this->get($backgroundUrl)
+        ->assertOk()
+        ->assertHeader('Content-Type', 'image/png');
 });

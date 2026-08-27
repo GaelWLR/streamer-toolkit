@@ -9,7 +9,9 @@ use App\Models\Series;
 use App\Rendering\FontCatalog;
 use App\Rendering\LayoutRegistry;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -49,12 +51,12 @@ class SeriesController extends Controller
         return Inertia::render('series/Show', [
             'series' => $series,
             'episodes' => $series->episodes()
-                ->orderBy('number')
+                ->orderByRaw('CAST(number AS INTEGER)')
                 ->get()
                 ->map(fn (Episode $episode) => [
                     'id' => $episode->id,
                     'number' => $episode->number,
-                    'background_url' => $this->backgroundDataUri($episode),
+                    'background_url' => $this->backgroundUrl($episode),
                 ]),
         ]);
     }
@@ -78,16 +80,21 @@ class SeriesController extends Controller
         return to_route('series.index');
     }
 
-    private function backgroundDataUri(Episode $episode): ?string
+    private function backgroundUrl(Episode $episode): ?string
     {
         if (! $episode->background_path || ! Storage::disk('backgrounds')->exists($episode->background_path)) {
             return null;
         }
 
-        return 'data:'.Storage::disk('backgrounds')->mimeType($episode->background_path)
-            .';base64,'.base64_encode((string) Storage::disk('backgrounds')->get($episode->background_path));
+        return URL::signedRoute('storage.backgrounds', ['path' => $episode->background_path], absolute: false);
     }
 
+    /**
+     * @return array{
+     *     layouts: Collection<int, array{slug: string, width: int, height: int, colorRoles: array<int, string>, fontRoles: array<int, string>}>,
+     *     fonts: Collection<int, array{key: string, name: string}>,
+     * }
+     */
     private function formOptions(): array
     {
         return [
