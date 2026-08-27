@@ -9,7 +9,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { create, index, show } from '@/routes/series';
+import { create, edit, index, show } from '@/routes/series';
 import type { Series } from '@/types';
 
 type Props = {
@@ -52,9 +52,12 @@ defineOptions({
                         {{ item.episodes_count }} épisode(s)
                     </p>
                 </CardContent>
-                <CardFooter>
+                <CardFooter class="gap-2">
                     <Button as-child variant="secondary">
                         <Link :href="show(item)">Voir la série</Link>
+                    </Button>
+                    <Button as-child variant="outline">
+                        <Link :href="edit(item)">Modifier</Link>
                     </Button>
                 </CardFooter>
             </Card>

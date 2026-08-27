@@ -3,12 +3,13 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { destroy } from '@/routes/episodes';
-import { index, show } from '@/routes/series';
+import { edit, index, show } from '@/routes/series';
 import { store } from '@/routes/series/episodes';
 import {
     download as downloadSeriesRenders,
@@ -22,6 +23,7 @@ const STATUS_LABELS: Record<RenderStatus, string> = {
     done: 'Généré',
     failed: 'Échec',
     stale: 'À régénérer',
+    stalled: 'Interrompu',
     missing: 'À générer',
 };
 
@@ -33,6 +35,7 @@ const STATUS_VARIANTS: Record<
     done: 'default',
     failed: 'destructive',
     stale: 'outline',
+    stalled: 'destructive',
     missing: 'outline',
 };
 
@@ -77,7 +80,10 @@ function onFileInputChange(event: Event) {
 }
 
 function removeEpisode(episode: Episode) {
-    router.delete(destroy(episode).url, { preserveScroll: true });
+    router.delete(destroy(episode).url, {
+        preserveScroll: true,
+        onSuccess: () => poll(),
+    });
 }
 
 function submit() {
@@ -89,11 +95,14 @@ function submit() {
             if (fileInput.value) {
                 fileInput.value.value = '';
             }
+
+            poll();
         },
     });
 }
 
 const statuses = ref<EpisodeStatus[] | null>(null);
+const statusError = ref<string | null>(null);
 const generating = ref(false);
 let pollTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -127,32 +136,43 @@ async function fetchStatuses() {
     const response = await fetch(fetchRenderStatus(props.series).url, {
         headers: { Accept: 'application/json' },
     });
+
+    if (!response.ok) {
+        throw new Error(`Statut ${response.status}`);
+    }
+
     const data = await response.json();
     statuses.value = data.episodes;
+    statusError.value = null;
 }
 
 function poll() {
-    fetchStatuses().finally(() => {
-        if (pollTimer) {
-            clearTimeout(pollTimer);
-            pollTimer = null;
-        }
+    fetchStatuses()
+        .catch((error: unknown) => {
+            statusError.value =
+                error instanceof Error ? error.message : String(error);
+        })
+        .finally(() => {
+            if (pollTimer) {
+                clearTimeout(pollTimer);
+                pollTimer = null;
+            }
 
-        if (hasPending.value) {
-            pollTimer = setTimeout(poll, 2000);
-        }
-    });
+            if (hasPending.value && !statusError.value) {
+                pollTimer = setTimeout(poll, 2000);
+            }
+        });
 }
 
-function generate() {
-    if (hasPending.value) {
+function generate(force = false) {
+    if (!force && hasPending.value) {
         return;
     }
 
     generating.value = true;
     router.post(
         storeRenders(props.series).url,
-        { force: false },
+        { force },
         {
             preserveScroll: true,
             onFinish: () => {
@@ -180,10 +200,29 @@ onBeforeUnmount(() => {
     <div class="flex flex-col gap-6">
         <div class="flex items-center justify-between gap-4">
             <Heading :title="series.name" :description="series.title" />
-            <Button as-child variant="secondary">
-                <Link :href="index()">Retour aux séries</Link>
-            </Button>
+            <div class="flex items-center gap-2">
+                <Button as-child>
+                    <Link :href="edit(series)">Modifier la série</Link>
+                </Button>
+                <Button as-child variant="secondary">
+                    <Link :href="index()">Retour aux séries</Link>
+                </Button>
+            </div>
         </div>
+
+        <Alert v-if="statusError" variant="destructive">
+            <AlertTitle>État des miniatures indisponible</AlertTitle>
+            <AlertDescription>
+                <span>
+                    Impossible de récupérer l’état des miniatures ({{
+                        statusError
+                    }}). Les badges affichés peuvent être périmés.
+                </span>
+                <Button size="sm" variant="secondary" @click="poll()">
+                    Réessayer
+                </Button>
+            </AlertDescription>
+        </Alert>
 
         <Card>
             <CardHeader>
@@ -254,8 +293,15 @@ onBeforeUnmount(() => {
                             </a>
                         </Button>
                         <Button
+                            variant="secondary"
+                            :disabled="generating"
+                            @click="generate(true)"
+                        >
+                            Tout régénérer
+                        </Button>
+                        <Button
                             :disabled="generating || hasPending"
-                            @click="generate"
+                            @click="generate()"
                         >
                             <Spinner
                                 v-if="generating || hasPending"
@@ -294,7 +340,7 @@ onBeforeUnmount(() => {
                             >Épisode {{ episode.number }}</span
                         >
                         <span
-                            v-if="statusFor(episode)?.status === 'failed'"
+                            v-if="statusFor(episode)?.error"
                             class="text-sm text-destructive"
                         >
                             {{ statusFor(episode)?.error }}

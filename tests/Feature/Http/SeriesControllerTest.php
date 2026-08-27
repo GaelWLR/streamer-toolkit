@@ -96,3 +96,37 @@ it('serves the episode background over the authenticated route instead of inlini
         ->assertOk()
         ->assertHeader('Content-Type', 'image/jpeg');
 });
+
+it('offers an edit link for every listed series', function () {
+    $me = User::factory()->create();
+    $series = Series::factory()->for($me)->create();
+
+    $this->actingAs($me)->get(route('series.edit', $series))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('series/Form')
+            ->where('series.id', $series->id)
+            ->where('series.layout_slug', $series->layout_slug));
+});
+
+it('changes the layout, colours and fonts of an existing series', function () {
+    $me = User::factory()->create();
+    $series = Series::factory()->for($me)->create([
+        'color_roles' => ['primary' => '#000000', 'accent' => '#000000', 'outline' => '#000000', 'text' => '#000000'],
+    ]);
+    $before = $series->version;
+
+    $this->actingAs($me)->put(route('series.update', $series), [
+        'name' => 'Blue Prince',
+        'title' => 'BLUE PRINCE',
+        'layout_slug' => 'diagonal',
+        'color_roles' => ['primary' => 'rgb(43 41 143)', 'accent' => '#FF9D5C', 'outline' => '#000000', 'text' => '#FFFFFF'],
+        'font_roles' => ['display' => 'anton', 'label' => 'anton'],
+    ])->assertRedirect(route('series.show', $series));
+
+    $series->refresh();
+
+    expect($series->name)->toBe('Blue Prince')
+        ->and($series->color_roles['accent'])->toBe('#FF9D5C')
+        ->and($series->version)->toBe($before + 1);
+});
