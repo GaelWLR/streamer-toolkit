@@ -11,6 +11,7 @@ import { destroy } from '@/routes/episodes';
 import { index, show } from '@/routes/series';
 import { store } from '@/routes/series/episodes';
 import {
+    download as downloadSeriesRenders,
     status as fetchRenderStatus,
     store as storeRenders,
 } from '@/routes/series/renders';
@@ -108,6 +109,12 @@ const hasPending = computed(
         statuses.value?.some(
             (episodeStatus) => episodeStatus.status === 'pending',
         ) ?? false,
+);
+
+const hasAnyDownload = computed(
+    () =>
+        statuses.value?.some((episodeStatus) => episodeStatus.download_url) ??
+        false,
 );
 
 function statusFor(episode: Episode): EpisodeStatus | undefined {
@@ -235,10 +242,23 @@ onBeforeUnmount(() => {
                     {{ staleCount > 1 ? 'miniatures' : 'miniature' }} à mettre à
                     jour
                 </p>
-                <Button :disabled="generating || hasPending" @click="generate">
-                    <Spinner v-if="generating || hasPending" class="size-4" />
-                    Générer
-                </Button>
+                <div class="flex items-center gap-2">
+                    <Button v-if="hasAnyDownload" as-child variant="secondary">
+                        <a :href="downloadSeriesRenders(series).url">
+                            Tout télécharger
+                        </a>
+                    </Button>
+                    <Button
+                        :disabled="generating || hasPending"
+                        @click="generate"
+                    >
+                        <Spinner
+                            v-if="generating || hasPending"
+                            class="size-4"
+                        />
+                        Générer
+                    </Button>
+                </div>
             </div>
 
             <Card v-for="episode in episodes" :key="episode.id">

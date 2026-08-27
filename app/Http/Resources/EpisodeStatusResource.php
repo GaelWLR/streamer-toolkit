@@ -7,7 +7,6 @@ use App\Models\Render;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\URL;
 
 /**
  * @property-read Episode $resource
@@ -34,7 +33,7 @@ class EpisodeStatusResource extends JsonResource
             return null;
         }
 
-        return URL::signedRoute('storage.renders', ['path' => $render->output_path], absolute: false);
+        return route('renders.download', $render);
     }
 
     private function status(?Render $render): string

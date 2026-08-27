@@ -63,8 +63,6 @@ return [
         'renders' => [
             'driver' => 'local',
             'root' => storage_path('app/renders'),
-            'url' => '/renders',
-            'serve' => true,
             'throw' => true,
         ],
 
