@@ -33,6 +33,22 @@ export type Episode = {
     background_url: string | null;
 };
 
+export type EpisodeDetail = {
+    id: number;
+    number: string;
+    focal_x: number;
+    focal_y: number;
+    zoom: number;
+    video_title: string | null;
+    video_description: string | null;
+    youtube_video_id: string | null;
+};
+
+export type ResolvedMetadata = {
+    video_title: string | null;
+    video_description: string | null;
+};
+
 export type RenderStatus =
     'pending' | 'done' | 'failed' | 'stale' | 'stalled' | 'missing';
 

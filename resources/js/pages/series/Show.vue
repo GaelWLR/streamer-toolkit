@@ -8,9 +8,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
-import { destroy } from '@/routes/episodes';
+import {
+    destroy,
+    edit as editEpisode,
+    store as storeEpisode,
+    upload,
+} from '@/routes/episodes';
 import { edit, index, show } from '@/routes/series';
-import { store } from '@/routes/series/episodes';
 import {
     download as downloadSeriesRenders,
     status as fetchRenderStatus,
@@ -62,6 +66,10 @@ const form = useForm<{ backgrounds: File[] }>({
     backgrounds: [],
 });
 
+function addEpisode() {
+    router.post(storeEpisode(props.series).url);
+}
+
 function addFiles(files: FileList | null) {
     if (!files) {
         return;
@@ -87,7 +95,7 @@ function removeEpisode(episode: Episode) {
 }
 
 function submit() {
-    form.post(store(props.series).url, {
+    form.post(upload(props.series).url, {
         forceFormData: true,
         onSuccess: () => {
             form.reset();
@@ -269,6 +277,13 @@ onBeforeUnmount(() => {
                         >
                             Importer
                         </Button>
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            @click="addEpisode"
+                        >
+                            Ajouter un épisode
+                        </Button>
                     </div>
                 </form>
             </CardContent>
@@ -327,27 +342,32 @@ onBeforeUnmount(() => {
 
             <Card v-for="episode in episodes" :key="episode.id">
                 <CardContent class="flex items-center gap-4">
-                    <img
-                        v-if="episode.background_url"
-                        :src="episode.background_url"
-                        :alt="`Épisode ${episode.number}`"
-                        class="h-16 w-28 rounded-md object-cover"
-                    />
-                    <div v-else class="h-16 w-28 rounded-md bg-muted" />
+                    <Link
+                        :href="editEpisode(episode)"
+                        class="flex flex-1 items-center gap-4"
+                    >
+                        <img
+                            v-if="episode.background_url"
+                            :src="episode.background_url"
+                            :alt="`Épisode ${episode.number}`"
+                            class="h-16 w-28 rounded-md object-cover"
+                        />
+                        <div v-else class="h-16 w-28 rounded-md bg-muted" />
 
-                    <div class="flex flex-col gap-1">
-                        <span class="font-medium"
-                            >Épisode {{ episode.number }}</span
-                        >
-                        <span
-                            v-if="statusFor(episode)?.error"
-                            class="text-sm text-destructive"
-                        >
-                            {{ statusFor(episode)?.error }}
-                        </span>
-                    </div>
+                        <div class="flex flex-col gap-1">
+                            <span class="font-medium"
+                                >Épisode {{ episode.number }}</span
+                            >
+                            <span
+                                v-if="statusFor(episode)?.error"
+                                class="text-sm text-destructive"
+                            >
+                                {{ statusFor(episode)?.error }}
+                            </span>
+                        </div>
+                    </Link>
 
-                    <div class="ml-auto flex items-center gap-2">
+                    <div class="flex items-center gap-2">
                         <Badge
                             v-if="statusFor(episode)"
                             :variant="

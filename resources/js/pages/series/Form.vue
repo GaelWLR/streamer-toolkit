@@ -223,13 +223,15 @@ function submit() {
                     :placeholder="titlePlaceholder"
                 />
                 <p class="text-sm text-muted-foreground">
-                    Variable disponible : <code>{{ '{{ number }}' }}</code>
+                    Variable disponible : <code v-pre>{{ number }}</code>
                 </p>
                 <InputError :message="form.errors.video_title_template" />
             </div>
 
             <div class="grid gap-2">
-                <Label for="video_description_template">Description de la vidéo</Label>
+                <Label for="video_description_template"
+                    >Description de la vidéo</Label
+                >
                 <Textarea
                     id="video_description_template"
                     v-model="form.video_description_template"
