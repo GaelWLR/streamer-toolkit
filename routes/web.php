@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\EpisodeBackgroundController;
 use App\Http\Controllers\EpisodeController;
+use App\Http\Controllers\EpisodePreviewController;
 use App\Http\Controllers\RenderController;
 use App\Http\Controllers\RenderDownloadController;
 use App\Http\Controllers\SeriesController;
@@ -15,6 +16,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('series', SeriesController::class);
     Route::post('series/{series}/episodes', [EpisodeController::class, 'store'])->name('series.episodes.store');
     Route::get('episodes/{episode}/background', [EpisodeBackgroundController::class, 'show'])->name('episodes.background');
+    Route::get('episodes/{episode}/preview', [EpisodePreviewController::class, 'show'])->name('episodes.preview');
     Route::delete('episodes/{episode}', [EpisodeController::class, 'destroy'])->name('episodes.destroy');
     Route::post('series/{series}/renders', [RenderController::class, 'store'])->name('series.renders.store');
     Route::get('series/{series}/renders/status', [RenderController::class, 'status'])->name('series.renders.status');
