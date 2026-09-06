@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { preview } from '@/routes/episodes';
 
 const props = defineProps<{
@@ -25,8 +25,14 @@ const metrics = ref({
     canvasHeight: 720,
 });
 const dragging = ref(false);
+const nonce = ref(0);
 
-const src = computed(() => preview(props.episodeId).url);
+// The focal point the preview is shown at, kept as a float. The parent only
+// ever holds the rounded integer the server stores, so deriving the preview
+// from it would drop every drag shorter than half a percent.
+const pending = ref({ x: props.focalX, y: props.focalY });
+
+const src = computed(() => `${preview(props.episodeId).url}?v=${nonce.value}`);
 
 // How many canvas pixels the image overflows on each axis. A drag across the
 // whole overflow moves the focal point across its whole range; with no overflow
@@ -49,16 +55,14 @@ const overflow = computed(() => {
     };
 });
 
-function push(): void {
-    frame.value?.contentWindow?.postMessage(
-        {
-            type: 'framing',
-            focalX: props.focalX,
-            focalY: props.focalY,
-            zoom: props.zoom,
-        },
-        window.location.origin,
-    );
+function clamp(value: number): number {
+    return Math.min(100, Math.max(0, value));
+}
+
+function fit(): void {
+    if (shell.value) {
+        scale.value = shell.value.clientWidth / metrics.value.canvasWidth;
+    }
 }
 
 function onMessage(event: MessageEvent): void {
@@ -69,7 +73,20 @@ function onMessage(event: MessageEvent): void {
         return;
     }
 
-    metrics.value = event.data;
+    const { naturalWidth, naturalHeight, canvasWidth, canvasHeight } =
+        event.data;
+
+    if (
+        typeof naturalWidth !== 'number' ||
+        typeof naturalHeight !== 'number' ||
+        typeof canvasWidth !== 'number' ||
+        typeof canvasHeight !== 'number'
+    ) {
+        return;
+    }
+
+    metrics.value = { naturalWidth, naturalHeight, canvasWidth, canvasHeight };
+    fit();
     push();
 }
 
@@ -88,11 +105,13 @@ function onPointerMove(event: PointerEvent): void {
     const canvasDy = event.movementY / scale.value;
 
     if (x > 0) {
-        emit('update:focalX', clamp(props.focalX - (canvasDx / x) * 100));
+        pending.value.x = clamp(pending.value.x - (canvasDx / x) * 100);
+        emit('update:focalX', Math.round(pending.value.x));
     }
 
     if (y > 0) {
-        emit('update:focalY', clamp(props.focalY - (canvasDy / y) * 100));
+        pending.value.y = clamp(pending.value.y - (canvasDy / y) * 100);
+        emit('update:focalY', Math.round(pending.value.y));
     }
 
     push();
@@ -100,18 +119,48 @@ function onPointerMove(event: PointerEvent): void {
 
 function onPointerUp(event: PointerEvent): void {
     dragging.value = false;
-    (event.target as HTMLElement).releasePointerCapture(event.pointerId);
-}
 
-function clamp(value: number): number {
-    return Math.min(100, Math.max(0, Math.round(value)));
-}
+    const target = event.target as HTMLElement;
 
-function fit(): void {
-    if (shell.value) {
-        scale.value = shell.value.clientWidth / metrics.value.canvasWidth;
+    if (target.hasPointerCapture(event.pointerId)) {
+        target.releasePointerCapture(event.pointerId);
     }
 }
+
+function onZoomInput(event: Event): void {
+    const value = Number((event.target as HTMLInputElement).value);
+
+    emit('update:zoom', value);
+    push(pending.value.x, pending.value.y, value);
+}
+
+function push(
+    focalX = pending.value.x,
+    focalY = pending.value.y,
+    zoom = props.zoom,
+): void {
+    frame.value?.contentWindow?.postMessage(
+        { type: 'framing', focalX, focalY, zoom },
+        window.location.origin,
+    );
+}
+
+function refresh(): void {
+    nonce.value++;
+}
+
+watch(
+    () => [props.focalX, props.focalY] as const,
+    ([x, y]) => {
+        if (Math.round(pending.value.x) !== x) {
+            pending.value.x = x;
+        }
+
+        if (Math.round(pending.value.y) !== y) {
+            pending.value.y = y;
+        }
+    },
+);
 
 onMounted(() => {
     window.addEventListener('message', onMessage);
@@ -124,7 +173,7 @@ onBeforeUnmount(() => {
     window.removeEventListener('resize', fit);
 });
 
-defineExpose({ push });
+defineExpose({ push, refresh });
 </script>
 
 <template>
@@ -163,13 +212,7 @@ defineExpose({ push });
                 step="0.01"
                 class="flex-1"
                 :value="zoom"
-                @input="
-                    emit(
-                        'update:zoom',
-                        Number(($event.target as HTMLInputElement).value),
-                    );
-                    push();
-                "
+                @input="onZoomInput"
             />
             <span class="w-12 text-right tabular-nums">{{
                 zoom.toFixed(2)

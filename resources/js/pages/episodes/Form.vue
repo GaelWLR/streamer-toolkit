@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import FramingEditor from '@/components/FramingEditor.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -41,6 +41,9 @@ const form = useForm({
     youtube_video_id: props.episode.youtube_video_id ?? '',
 });
 
+const backgroundInput = ref<HTMLInputElement | null>(null);
+const editor = ref<InstanceType<typeof FramingEditor> | null>(null);
+
 const youtubeUrl = computed(() =>
     props.episode.youtube_video_id
         ? `https://www.youtube.com/watch?v=${props.episode.youtube_video_id}`
@@ -54,7 +57,18 @@ function onBackgroundChange(event: Event): void {
 function submit(): void {
     form.transform((data) => ({ ...data, _method: 'patch' })).post(
         update(props.episode).url,
-        { forceFormData: true },
+        {
+            forceFormData: true,
+            onSuccess: () => {
+                form.background = null;
+
+                if (backgroundInput.value) {
+                    backgroundInput.value.value = '';
+                }
+
+                editor.value?.refresh();
+            },
+        },
     );
 }
 </script>
@@ -70,6 +84,7 @@ function submit(): void {
 
         <div class="grid items-start gap-8 lg:grid-cols-2">
             <FramingEditor
+                ref="editor"
                 v-model:focal-x="form.focal_x"
                 v-model:focal-y="form.focal_y"
                 v-model:zoom="form.zoom"
@@ -87,6 +102,7 @@ function submit(): void {
                     <Label for="background">Image de fond</Label>
                     <input
                         id="background"
+                        ref="backgroundInput"
                         type="file"
                         accept="image/*"
                         class="w-full rounded-md border border-input bg-transparent px-3 py-1.5 text-sm file:mr-3 file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium"
