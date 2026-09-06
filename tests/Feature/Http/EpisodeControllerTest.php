@@ -4,6 +4,7 @@ use App\Models\Episode;
 use App\Models\Series;
 use App\Models\User;
 use App\Rendering\RenderContext;
+use App\Support\BackgroundPreview;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -244,9 +245,14 @@ it('bumps the version when the framing changes', function () {
     expect($episode->fresh()->version)->toBe(2);
 });
 
-it('replaces the background image', function () {
+it('replaces the background image, taking the old file and its preview with it', function () {
     Storage::fake('backgrounds');
-    $episode = Episode::factory()->withoutBackground()->create();
+    $episode = Episode::factory()->create(['version' => 1]);
+
+    $previous = $episode->background_path;
+    $previousPreview = app(BackgroundPreview::class)->generate($episode);
+
+    Storage::disk('backgrounds')->assertExists([$previous, $previousPreview]);
 
     $this->actingAs($episode->series->user)->patch(route('episodes.update', $episode), [
         'number' => $episode->number,
@@ -256,7 +262,14 @@ it('replaces the background image', function () {
         'background' => UploadedFile::fake()->image('new.jpg', 1920, 1080),
     ])->assertRedirect();
 
-    expect($episode->fresh()->background_path)->not->toBeNull();
+    $episode->refresh();
+
+    expect($episode->background_path)->not->toBe($previous)
+        ->and($episode->background_path)->toStartWith($episode->series->storageDirectory().'/')
+        ->and($episode->version)->toBe(2);
+
+    Storage::disk('backgrounds')->assertExists($episode->background_path);
+    Storage::disk('backgrounds')->assertMissing([$previous, $previousPreview]);
 });
 
 it('rejects a number already taken in the same series', function () {
@@ -297,7 +310,7 @@ it('keeps the fit signature stable when only the episode number changes', functi
         ->toBe(RenderContext::for($second)->fitSignature());
 });
 
-it('rejects a zoom outside its bounds', function () {
+it('rejects a zoom above its upper bound', function () {
     $episode = Episode::factory()->create();
 
     $this->actingAs($episode->series->user)->patch(route('episodes.update', $episode), [
@@ -305,6 +318,17 @@ it('rejects a zoom outside its bounds', function () {
         'focal_x' => 50,
         'focal_y' => 50,
         'zoom' => 4.5,
+    ])->assertSessionHasErrors('zoom');
+});
+
+it('rejects a zoom below its lower bound', function () {
+    $episode = Episode::factory()->create();
+
+    $this->actingAs($episode->series->user)->patch(route('episodes.update', $episode), [
+        'number' => $episode->number,
+        'focal_x' => 50,
+        'focal_y' => 50,
+        'zoom' => 0.5,
     ])->assertSessionHasErrors('zoom');
 });
 
@@ -318,4 +342,18 @@ it('refuses to update another user episode', function () {
             'focal_y' => 50,
             'zoom' => 1.0,
         ])->assertForbidden();
+});
+
+it('refuses a stranger before validation can report on the series numbering', function () {
+    $series = Series::factory()->create();
+    Episode::factory()->for($series)->create(['number' => '13']);
+    $episode = Episode::factory()->for($series)->create(['number' => '14']);
+
+    $this->actingAs(User::factory()->create())
+        ->patch(route('episodes.update', $episode), [
+            'number' => '13',
+            'focal_x' => 50,
+            'focal_y' => 50,
+            'zoom' => 1.0,
+        ])->assertForbidden()->assertSessionHasNoErrors();
 });

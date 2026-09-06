@@ -29,8 +29,21 @@ class EpisodeController extends Controller
         $this->authorize('update', $episode);
 
         return Inertia::render('episodes/Form', [
-            'episode' => $episode,
-            'series' => $episode->series,
+            'episode' => [
+                'id' => $episode->id,
+                'number' => $episode->number,
+                'background_url' => $this->backgroundUrl($episode),
+                'focal_x' => $episode->focal_x,
+                'focal_y' => $episode->focal_y,
+                'zoom' => $episode->zoom,
+                'video_title' => $episode->video_title,
+                'video_description' => $episode->video_description,
+                'youtube_video_id' => $episode->youtube_video_id,
+            ],
+            'series' => [
+                'id' => $episode->series->id,
+                'name' => $episode->series->name,
+            ],
             'resolved' => [
                 'video_title' => VideoMetadata::title($episode),
                 'video_description' => VideoMetadata::description($episode),
@@ -71,5 +84,14 @@ class EpisodeController extends Controller
         $episode->delete();
 
         return to_route('series.show', $series);
+    }
+
+    private function backgroundUrl(Episode $episode): ?string
+    {
+        if (! $episode->background_path || ! Storage::disk('backgrounds')->exists($episode->background_path)) {
+            return null;
+        }
+
+        return route('episodes.background', $episode);
     }
 }

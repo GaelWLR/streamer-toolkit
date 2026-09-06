@@ -27,6 +27,11 @@ export type Series = {
     episodes_count?: number;
 };
 
+export type SeriesSummary = {
+    id: number;
+    name: string;
+};
+
 export type Episode = {
     id: number;
     number: string;
@@ -36,6 +41,7 @@ export type Episode = {
 export type EpisodeDetail = {
     id: number;
     number: string;
+    background_url: string | null;
     focal_x: number;
     focal_y: number;
     zoom: number;

@@ -10,11 +10,11 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { update } from '@/routes/episodes';
 import { index, show } from '@/routes/series';
-import type { EpisodeDetail, ResolvedMetadata, Series } from '@/types';
+import type { EpisodeDetail, ResolvedMetadata, SeriesSummary } from '@/types';
 
 type Props = {
     episode: EpisodeDetail;
-    series: Series;
+    series: SeriesSummary;
     resolved: ResolvedMetadata;
 };
 
@@ -44,9 +44,12 @@ const form = useForm({
 const backgroundInput = ref<HTMLInputElement | null>(null);
 const editor = ref<InstanceType<typeof FramingEditor> | null>(null);
 
+// YouTube Studio, not the public watch page: the column exists to get back to
+// the video's own editing screen, which is where a title or description is
+// actually pasted.
 const youtubeUrl = computed(() =>
     props.episode.youtube_video_id
-        ? `https://www.youtube.com/watch?v=${props.episode.youtube_video_id}`
+        ? `https://studio.youtube.com/video/${props.episode.youtube_video_id}/edit`
         : null,
 );
 
@@ -121,6 +124,10 @@ function submit(): void {
                         v-model="form.video_title"
                         :placeholder="resolved.video_title ?? ''"
                     />
+                    <p class="text-sm text-muted-foreground">
+                        Valeur finale, pas un gabarit : laisser vide pour
+                        utiliser celui de la série
+                    </p>
                     <InputError :message="form.errors.video_title" />
                 </div>
 
@@ -134,6 +141,10 @@ function submit(): void {
                         rows="4"
                         :placeholder="resolved.video_description ?? ''"
                     />
+                    <p class="text-sm text-muted-foreground">
+                        Valeur finale, pas un gabarit : laisser vide pour
+                        utiliser celui de la série
+                    </p>
                     <InputError :message="form.errors.video_description" />
                 </div>
 
@@ -151,7 +162,7 @@ function submit(): void {
                         rel="noopener"
                         class="text-sm text-muted-foreground underline underline-offset-4"
                     >
-                        Ouvrir dans YouTube
+                        Ouvrir dans YouTube Studio
                     </a>
                     <InputError :message="form.errors.youtube_video_id" />
                 </div>

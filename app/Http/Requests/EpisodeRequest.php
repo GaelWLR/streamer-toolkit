@@ -9,6 +9,17 @@ use Illuminate\Validation\Rule;
 
 class EpisodeRequest extends FormRequest
 {
+    /**
+     * Validation runs before the controller authorizes, and the uniqueness rule
+     * below queries the episode's series. Without this gate, a stranger could
+     * tell a taken number (a 302 with the uniqueness message) from a free one
+     * (a 403) and so enumerate a series they do not own.
+     */
+    public function authorize(): bool
+    {
+        return $this->user()?->can('update', $this->episode()) ?? false;
+    }
+
     /** @return array<string, string> */
     public function messages(): array
     {

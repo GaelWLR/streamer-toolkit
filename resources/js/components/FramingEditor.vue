@@ -162,15 +162,28 @@ watch(
     },
 );
 
+// The column widens whenever the sidebar is collapsed, which fires no window
+// resize event. A stale scale mis-sizes the iframe and, worse, makes the drag
+// divide pointer pixels by the wrong factor so it stops following the cursor.
+let observer: ResizeObserver | null = null;
+
 onMounted(() => {
     window.addEventListener('message', onMessage);
     window.addEventListener('resize', fit);
+
+    if (shell.value) {
+        observer = new ResizeObserver(fit);
+        observer.observe(shell.value);
+    }
+
     fit();
 });
 
 onBeforeUnmount(() => {
     window.removeEventListener('message', onMessage);
     window.removeEventListener('resize', fit);
+    observer?.disconnect();
+    observer = null;
 });
 
 defineExpose({ push, refresh });
@@ -195,7 +208,8 @@ defineExpose({ push, refresh });
                 title="Aperçu de la miniature"
             />
             <div
-                class="absolute inset-0 cursor-grab active:cursor-grabbing"
+                class="absolute inset-0 cursor-grab touch-none active:cursor-grabbing"
+                aria-label="Glisser pour recadrer l’image de fond"
                 @pointerdown="onPointerDown"
                 @pointermove="onPointerMove"
                 @pointerup="onPointerUp"
