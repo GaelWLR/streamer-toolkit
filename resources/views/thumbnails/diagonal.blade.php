@@ -47,7 +47,9 @@
 </head>
 <body>
 <div class="thumb">
-    <img class="thumb__bg" src="{{ $backgroundUri }}" alt="">
+    @if ($backgroundUri)
+        <img class="thumb__bg" src="{{ $backgroundUri }}" alt="">
+    @endif
     <div class="shape shape--tl"></div>
     <div class="shape shape--br"></div>
 

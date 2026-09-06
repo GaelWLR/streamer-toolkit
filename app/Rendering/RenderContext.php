@@ -83,14 +83,17 @@ class RenderContext
         ])->render();
     }
 
-    private function backgroundUri(): string
+    /**
+     * No path is a working state: an episode is created empty and filled in
+     * later, and its layout must stay judgeable meanwhile. A path pointing at a
+     * file that is gone is corruption, and must not be papered over.
+     */
+    private function backgroundUri(): ?string
     {
         $path = $this->episode->background_path;
 
-        if (! $path) {
-            throw new MissingBackgroundException(
-                "Episode [{$this->episode->id}] declares no background image."
-            );
+        if ($path === null) {
+            return null;
         }
 
         if (! Storage::disk('backgrounds')->exists($path)) {

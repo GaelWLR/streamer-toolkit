@@ -53,14 +53,6 @@ function isolateFromSharedRenderAssets(): void
     ]));
 }
 
-it('refuses to render an episode that declares no background', function () {
-    isolateFromSharedRenderAssets();
-    $episode = Episode::factory()->for(Series::factory())->withoutBackground()->create();
-
-    expect(fn () => RenderContext::for($episode)->html())
-        ->toThrow(MissingBackgroundException::class, 'declares no background image');
-});
-
 it('refuses to render when the background file is gone from the disk', function () {
     isolateFromSharedRenderAssets();
     $episode = Episode::factory()->for(Series::factory())->create();
@@ -70,10 +62,11 @@ it('refuses to render when the background file is gone from the disk', function 
         ->toThrow(MissingBackgroundException::class, 'is missing from the [backgrounds] disk');
 });
 
-it('marks the render failed rather than shipping a black thumbnail', function () {
+it('marks the render failed when the background file is gone', function () {
     isolateFromSharedRenderAssets();
     Storage::fake('renders');
-    $episode = Episode::factory()->for(Series::factory())->withoutBackground()->create();
+    $episode = Episode::factory()->for(Series::factory())->create();
+    Storage::disk('backgrounds')->delete($episode->background_path);
 
     expect(fn () => (new RenderThumbnail($episode))->handle(app(ThumbnailRenderer::class)))
         ->toThrow(MissingBackgroundException::class);

@@ -5,6 +5,7 @@ use App\Models\Series;
 use App\Rendering\AutofitException;
 use App\Rendering\FontMismatchException;
 use App\Rendering\LayoutRegistry;
+use App\Rendering\MissingBackgroundException;
 use App\Rendering\RenderContext;
 use App\Rendering\ThumbnailRenderer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -127,4 +128,30 @@ it('fails loudly with the offending zone named when the autofit correction canno
 
     expect(fn () => app(ThumbnailRenderer::class)->render($episode))
         ->toThrow(AutofitException::class, 'Text overflowed its box in zone(s): title');
+});
+
+it('renders an episode that has no background image at all', function () {
+    $series = Series::factory()->create([
+        'title' => 'SANS IMAGE',
+        'color_roles' => ['primary' => '#2B298F', 'accent' => '#FF9D5C', 'outline' => '#000000', 'text' => '#FFFFFF'],
+    ]);
+    $episode = Episode::factory()->for($series)->withoutBackground()->create(['number' => '4']);
+
+    $png = app(ThumbnailRenderer::class)->render($episode);
+
+    [$width, $height] = getimagesizefromstring($png);
+
+    // The frame is 6px wide on a 1280x720 canvas, so it owns x in [0,5] and
+    // [1274,1279]. (1000, 100) falls outside both diagonal shapes, leaving the
+    // layout's own black backdrop where the image would have been.
+    expect([$width, $height])->toBe([1280, 720])
+        ->and(pixel($png, 1277, 360))->toBe('#FF9D5C')
+        ->and(pixel($png, 1000, 100))->toBe('#000000');
+});
+
+it('still fails loudly when the background path points at a missing file', function () {
+    $episode = Episode::factory()->create(['background_path' => 'episodes/gone.png']);
+
+    expect(fn () => app(ThumbnailRenderer::class)->render($episode))
+        ->toThrow(MissingBackgroundException::class);
 });
