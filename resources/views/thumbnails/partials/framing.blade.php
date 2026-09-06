@@ -13,6 +13,10 @@
             return;
         }
 
+        if (typeof data.focalX !== 'number' || typeof data.focalY !== 'number' || typeof data.zoom !== 'number') {
+            return;
+        }
+
         root.style.setProperty('--focal-x', data.focalX + '%');
         root.style.setProperty('--focal-y', data.focalY + '%');
         root.style.setProperty('--zoom', String(data.zoom));
@@ -39,6 +43,7 @@
         publishMetrics();
     } else {
         image.addEventListener('load', publishMetrics);
+        image.addEventListener('error', publishMetrics);
     }
 })();
 </script>
