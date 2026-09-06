@@ -53,9 +53,9 @@ class Render extends Model
 
     /**
      * The single answer to "can this render be handed to the user?", shared by
-     * the status endpoint, the per-render download, the zip and the staleness
-     * check, so a render whose file has vanished can never read as available in
-     * one place and be excluded in another.
+     * the status endpoint, the per-render download and the staleness check, so
+     * a render whose file has vanished can never read as available in one place
+     * and be excluded in another.
      */
     public function isDownloadable(): bool
     {

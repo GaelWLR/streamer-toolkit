@@ -1,3 +1,13 @@
+{{--
+    Served twice: to headless Chrome for the PNG render, and to the framing
+    editor's iframe under the authenticated origin, in the user's own browser
+    with their session cookie in scope.
+
+    Every value below therefore goes through {{ }} and stays escaped. Never
+    switch a user-controlled value ($values, $episode, the series' colors and
+    fonts) to {!! !!} here: in this file that is a stored XSS with session
+    access, not a rendering detail.
+--}}
 <!doctype html>
 <html>
 <head>

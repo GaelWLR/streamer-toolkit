@@ -34,9 +34,9 @@ class EpisodeStatusResource extends JsonResource
 
     /**
      * A render row saying "done" whose file is gone is reported as needing
-     * generation, never as done: the same isDownloadable() answer the zip and
-     * the download route use, so the page can never claim an artefact the rest
-     * of the app refuses to hand over.
+     * generation, never as done: the same isDownloadable() answer the download
+     * route uses, so the page can never claim an artefact the rest of the app
+     * refuses to hand over.
      */
     private function status(?Render $render): string
     {

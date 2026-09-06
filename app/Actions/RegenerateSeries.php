@@ -32,7 +32,7 @@ class RegenerateSeries
      * An episode whose current render is already downloadable is left alone:
      * under `force` the job re-renders it anyway, and flipping the row to
      * pending in the meantime would strip a perfectly good PNG of its download
-     * link and drop it out of the zip for the duration of the re-render.
+     * link for the duration of the re-render.
      *
      * updated_at is written explicitly because re-queueing a row that already
      * says pending changes no other attribute, so Eloquent would skip the write

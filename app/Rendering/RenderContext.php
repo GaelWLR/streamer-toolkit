@@ -34,8 +34,9 @@ class RenderContext
      * Deterministic signature of everything the fit script's outcome depends on.
      * A zone only overflows when it declares a max width, so a zone without one
      * contributes just its box and font: its text cannot change the outcome.
-     * That keeps the signature stable across a series' episodes, since only the
-     * bounded episode number varies and its zone carries no max width.
+     * That keeps the signature stable across a series' episodes, since the only
+     * value that varies between them is the episode number, whose zone carries
+     * no max width — and whose length EpisodeRequest's `max:8` rule bounds.
      */
     public function fitSignature(): string
     {

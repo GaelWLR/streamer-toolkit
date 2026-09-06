@@ -2,34 +2,10 @@
 
 use App\Models\Render;
 use App\Models\User;
-use App\Rendering\LayoutManifest;
-use App\Rendering\LayoutRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
-
-beforeEach(function () {
-    // Isolates SourceHash from the real 'diagonal' layout's view dependency and
-    // font files, which other, unrelated test files tamper with and restore
-    // under try/finally. Under `--parallel` those files are shared across
-    // worker processes, so a hash computed here can race a concurrent
-    // write/restore in another worker and intermittently mismatch. Mirrors
-    // RenderControllerTest's beforeEach.
-    app()->instance(LayoutRegistry::class, new LayoutRegistry([
-        'diagonal' => new LayoutManifest(
-            slug: 'diagonal',
-            version: 1,
-            width: 1280,
-            height: 720,
-            textBoxes: [],
-            colorRoles: [],
-            fontRoles: [],
-            view: 'thumbnails.diagonal',
-            viewDependencies: [],
-        ),
-    ]));
-});
 
 it('downloads one rendered thumbnail', function () {
     Storage::fake('renders');

@@ -15,9 +15,11 @@ class CreateEpisodesFromUploads
     private const MAX_ATTEMPTS = 3;
 
     /**
-     * An episode with no image yet. It shares handle()'s numbering, and its
+     * An episode with no image yet. It shares handle()'s numbering and its
      * retry loop, because two people adding an episode at once collide the same
-     * way a double upload does.
+     * way a double upload does. Once the retries are exhausted the constraint
+     * violation still escapes: EpisodeUploadController turns that into a
+     * validation error, while EpisodeController::store lets it surface.
      */
     public function createBlank(Series $series): Episode
     {
