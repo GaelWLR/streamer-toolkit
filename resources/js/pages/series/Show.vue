@@ -16,7 +16,6 @@ import {
 } from '@/routes/episodes';
 import { edit, index, show } from '@/routes/series';
 import {
-    download as downloadSeriesRenders,
     status as fetchRenderStatus,
     store as storeRenders,
 } from '@/routes/series/renders';
@@ -126,12 +125,6 @@ const hasPending = computed(
         statuses.value?.some(
             (episodeStatus) => episodeStatus.status === 'pending',
         ) ?? false,
-);
-
-const hasAnyDownload = computed(
-    () =>
-        statuses.value?.some((episodeStatus) => episodeStatus.download_url) ??
-        false,
 );
 
 function statusFor(episode: Episode): EpisodeStatus | undefined {
@@ -296,47 +289,24 @@ onBeforeUnmount(() => {
                     {{ staleCount > 1 ? 'miniatures' : 'miniature' }} à mettre à
                     jour
                 </p>
-                <div class="flex flex-col items-end gap-1">
-                    <div class="flex items-center gap-2">
-                        <Button
-                            v-if="hasAnyDownload"
-                            as-child
-                            variant="secondary"
-                        >
-                            <a :href="downloadSeriesRenders(series).url">
-                                Tout télécharger
-                            </a>
-                        </Button>
-                        <Button
-                            variant="secondary"
-                            :disabled="generating"
-                            @click="generate(true)"
-                        >
-                            Tout régénérer
-                        </Button>
-                        <Button
-                            :disabled="generating || hasPending"
-                            @click="generate()"
-                        >
-                            <Spinner
-                                v-if="generating || hasPending"
-                                class="size-4"
-                            />
-                            Générer
-                        </Button>
-                    </div>
-                    <p
-                        v-if="hasAnyDownload && staleCount > 0"
-                        class="text-xs text-muted-foreground"
+                <div class="flex items-center gap-2">
+                    <Button
+                        variant="secondary"
+                        :disabled="generating"
+                        @click="generate(true)"
                     >
-                        {{ staleCount }}
-                        {{
-                            staleCount > 1
-                                ? 'miniatures ne seront pas incluses'
-                                : 'miniature ne sera pas incluse'
-                        }}
-                        dans le zip (voir le manifeste inclus)
-                    </p>
+                        Tout régénérer
+                    </Button>
+                    <Button
+                        :disabled="generating || hasPending"
+                        @click="generate()"
+                    >
+                        <Spinner
+                            v-if="generating || hasPending"
+                            class="size-4"
+                        />
+                        Générer
+                    </Button>
                 </div>
             </div>
 

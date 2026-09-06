@@ -24,7 +24,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('episodes/{episode}', [EpisodeController::class, 'destroy'])->name('episodes.destroy');
     Route::post('series/{series}/renders', [RenderController::class, 'store'])->name('series.renders.store');
     Route::get('series/{series}/renders/status', [RenderController::class, 'status'])->name('series.renders.status');
-    Route::get('series/{series}/renders/download', [RenderDownloadController::class, 'series'])->name('series.renders.download');
     Route::get('renders/{render}/download', [RenderDownloadController::class, 'show'])->name('renders.download');
 });
 
