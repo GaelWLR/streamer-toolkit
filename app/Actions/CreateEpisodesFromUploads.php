@@ -15,6 +15,20 @@ class CreateEpisodesFromUploads
     private const MAX_ATTEMPTS = 3;
 
     /**
+     * An episode with no image yet. It shares handle()'s numbering, and its
+     * retry loop, because two people adding an episode at once collide the same
+     * way a double upload does.
+     */
+    public function createBlank(Series $series): Episode
+    {
+        $episode = $this->createEpisodes($series, collect([null]))->first();
+
+        assert($episode instanceof Episode);
+
+        return $episode;
+    }
+
+    /**
      * @param  array<int, UploadedFile>  $files
      * @return Collection<int, Episode>
      */
@@ -43,7 +57,7 @@ class CreateEpisodesFromUploads
      * it; retrying re-reads a fresh max and resolves it without surfacing the
      * constraint violation to the caller.
      *
-     * @param  Collection<int, string>  $paths
+     * @param  Collection<int, string>|Collection<int, null>  $paths
      * @return Collection<int, Episode>
      */
     private function createEpisodes(Series $series, Collection $paths, int $attempt = 1): Collection
@@ -52,7 +66,7 @@ class CreateEpisodesFromUploads
             return DB::transaction(function () use ($series, $paths) {
                 $next = ((int) $series->episodes()->lockForUpdate()->max(DB::raw('CAST(number AS INTEGER)'))) + 1;
 
-                return $paths->map(function (string $path) use ($series, &$next) {
+                return $paths->map(function (?string $path) use ($series, &$next) {
                     $episode = new Episode([
                         'number' => (string) $next++,
                         'background_path' => $path,

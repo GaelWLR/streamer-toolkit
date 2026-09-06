@@ -12,6 +12,11 @@ class EpisodePolicy
         return $this->view($user, $episode);
     }
 
+    public function update(User $user, Episode $episode): bool
+    {
+        return $this->view($user, $episode);
+    }
+
     public function view(User $user, Episode $episode): bool
     {
         return $episode->series->user_id === $user->id;
