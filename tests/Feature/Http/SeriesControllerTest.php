@@ -143,7 +143,21 @@ it('stores the video metadata templates', function () {
         'video_description_template' => 'Épisode {{ number }} de la série.',
     ])->assertRedirect();
 
-    expect($series->fresh()->video_title_template)->toBe('Blue Prince — Épisode {{ number }}');
+    expect($series->fresh()->video_title_template)->toBe('Blue Prince — Épisode {{ number }}')
+        ->and($series->fresh()->video_description_template)->toBe('Épisode {{ number }} de la série.');
+});
+
+it('rejects a template whose placeholder is not a variable name at all', function () {
+    $series = Series::factory()->create();
+
+    $this->actingAs($series->user)->patch(route('series.update', $series), [
+        'name' => $series->name,
+        'title' => $series->title,
+        'layout_slug' => $series->layout_slug,
+        'video_title_template' => 'Épisode {{ 1number }}',
+    ])->assertSessionHasErrors('video_title_template');
+
+    expect($series->fresh()->video_title_template)->toBeNull();
 });
 
 it('rejects a template naming a variable that does not exist', function () {

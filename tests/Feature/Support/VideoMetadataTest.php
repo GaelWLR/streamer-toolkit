@@ -24,6 +24,13 @@ it('takes an episode override verbatim, without interpolating it', function () {
     expect(VideoMetadata::title($episode))->toBe('Le donjon secret {{ number }}');
 });
 
+it('falls back to the series template once the episode override is emptied', function () {
+    $series = Series::factory()->create(['video_title_template' => 'Blue Prince — Épisode {{ number }}']);
+    $episode = Episode::factory()->for($series)->create(['number' => '13', 'video_title' => '']);
+
+    expect(VideoMetadata::title($episode))->toBe('Blue Prince — Épisode 13');
+});
+
 it('returns null when neither the series nor the episode says anything', function () {
     $series = Series::factory()->create(['video_title_template' => null]);
     $episode = Episode::factory()->for($series)->create(['video_title' => null]);
@@ -44,6 +51,14 @@ it('lists the variables a template names that do not exist', function () {
 });
 
 it('lists nothing for a template with no variables at all', function () {
-    expect(VideoMetadata::unknownVariables('Un titre fixe'))->toBe([])
-        ->and(VideoMetadata::unknownVariables(null))->toBe([]);
+    expect(VideoMetadata::unknownVariables('Un titre fixe'))->toBe([]);
+});
+
+it('lists nothing for an absent template', function () {
+    expect(VideoMetadata::unknownVariables(null))->toBe([]);
+});
+
+it('reports a placeholder that is not a valid variable name at all', function () {
+    expect(VideoMetadata::unknownVariables('{{ 1number }} et {{ number-2 }} mais pas {{ number }}'))
+        ->toBe(['{{ 1number }}', '{{ number-2 }}']);
 });

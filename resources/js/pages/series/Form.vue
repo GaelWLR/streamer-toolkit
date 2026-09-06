@@ -57,6 +57,8 @@ function rolesFor(
 const defaultColor = () => '#000000';
 const defaultFont = () => props.fonts[0]?.key ?? '';
 const titlePlaceholder = 'Blue Prince — Épisode {{ number }}';
+const descriptionPlaceholder =
+    'Épisode {{ number }} de Blue Prince.\n\nRetrouvez la série complète en playlist.';
 
 const initialLayout =
     props.layouts.find(
@@ -236,7 +238,11 @@ function submit() {
                     id="video_description_template"
                     v-model="form.video_description_template"
                     rows="4"
+                    :placeholder="descriptionPlaceholder"
                 />
+                <p class="text-sm text-muted-foreground">
+                    Variable disponible : <code v-pre>{{ number }}</code>
+                </p>
                 <InputError :message="form.errors.video_description_template" />
             </div>
 

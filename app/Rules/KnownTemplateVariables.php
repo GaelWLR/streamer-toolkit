@@ -8,7 +8,8 @@ use Illuminate\Contracts\Validation\ValidationRule;
 
 /**
  * An unknown variable is caught here rather than silently interpolated to an
- * empty string, which would only surface as a wrong title on YouTube.
+ * empty string, and a malformed one rather than left alone, which would only
+ * surface as a wrong title on YouTube.
  */
 class KnownTemplateVariables implements ValidationRule
 {
@@ -22,7 +23,7 @@ class KnownTemplateVariables implements ValidationRule
 
         if ($unknown !== []) {
             $fail(sprintf(
-                'Variable(s) inconnue(s) : %s. Disponible(s) : %s.',
+                'Variable(s) non reconnue(s) : %s. Une variable s’écrit {{ nom }}. Disponible(s) : %s.',
                 implode(', ', $unknown),
                 implode(', ', VideoMetadata::VARIABLES),
             ));
