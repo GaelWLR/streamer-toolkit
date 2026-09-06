@@ -6,6 +6,7 @@ use App\Actions\CreateEpisodesFromUploads;
 use App\Http\Requests\EpisodeRequest;
 use App\Models\Episode;
 use App\Models\Series;
+use App\Support\BackgroundPreview;
 use App\Support\VideoMetadata;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
@@ -43,17 +44,19 @@ class EpisodeController extends Controller
 
         $attributes = $request->safe()->except('background');
 
+        $previous = $episode->background_path;
+        $previousPreview = $previous === null ? null : BackgroundPreview::pathFor($episode);
+
         if ($request->hasFile('background')) {
-            $previous = $episode->background_path;
             $attributes['background_path'] = $request->file('background')
                 ->store($episode->series->storageDirectory(), 'backgrounds');
-
-            if ($previous !== null) {
-                Storage::disk('backgrounds')->delete([$previous, $previous.'.preview.jpg']);
-            }
         }
 
         $episode->update($attributes);
+
+        if ($previous !== null && $episode->background_path !== $previous) {
+            Storage::disk('backgrounds')->delete([$previous, $previousPreview]);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Épisode enregistré.']);
 

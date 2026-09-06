@@ -192,6 +192,24 @@ it('creates one empty episode numbered after the last one', function () {
         ->and($episode->background_path)->toBeNull();
 });
 
+it('refuses to create an episode in another user series', function () {
+    $series = Series::factory()->create();
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('episodes.store', $series))
+        ->assertForbidden();
+
+    expect($series->episodes()->count())->toBe(0);
+});
+
+it('refuses to open another user episode form', function () {
+    $episode = Episode::factory()->create();
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('episodes.edit', $episode))
+        ->assertForbidden();
+});
+
 it('updates an episode without touching its render version for metadata alone', function () {
     Storage::fake('backgrounds');
     $episode = Episode::factory()->create(['version' => 1]);

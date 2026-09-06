@@ -9,6 +9,15 @@ use Illuminate\Validation\Rule;
 
 class EpisodeRequest extends FormRequest
 {
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'number.unique' => 'Un épisode porte déjà ce numéro dans cette série.',
+            'youtube_video_id.regex' => "Ce lien n'est pas une adresse de vidéo YouTube reconnue.",
+        ];
+    }
+
     /** @return array<string, mixed> */
     public function rules(): array
     {
@@ -30,15 +39,6 @@ class EpisodeRequest extends FormRequest
             'video_title' => ['nullable', 'string', 'max:100'],
             'video_description' => ['nullable', 'string', 'max:5000'],
             'youtube_video_id' => ['nullable', 'string', 'regex:/^[A-Za-z0-9_-]{11}$/'],
-        ];
-    }
-
-    /** @return array<string, string> */
-    public function messages(): array
-    {
-        return [
-            'number.unique' => 'Un épisode porte déjà ce numéro dans cette série.',
-            'youtube_video_id.regex' => "Ce lien n'est pas une adresse de vidéo YouTube reconnue.",
         ];
     }
 
