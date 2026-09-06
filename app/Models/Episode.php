@@ -20,6 +20,9 @@ use Illuminate\Support\Facades\Storage;
  * @property int $focal_x
  * @property int $focal_y
  * @property float $zoom
+ * @property string|null $video_title
+ * @property string|null $video_description
+ * @property string|null $youtube_video_id
  * @property int $version
  * @property-read Series $series
  * @property-read Collection<int, Render> $renders

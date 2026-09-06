@@ -19,6 +19,8 @@ use Illuminate\Support\Facades\Storage;
  * @property string $layout_slug
  * @property array<string, string>|null $color_roles
  * @property array<string, string>|null $font_roles
+ * @property string|null $video_title_template
+ * @property string|null $video_description_template
  * @property int $version
  * @property-read User $user
  * @property-read Collection<int, Episode> $episodes
