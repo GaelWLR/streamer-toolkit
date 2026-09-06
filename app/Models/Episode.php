@@ -28,6 +28,14 @@ use Illuminate\Support\Facades\Storage;
  */
 class Episode extends Model
 {
+    /**
+     * Attributes that change the rendered image. The YouTube metadata columns
+     * are deliberately absent: editing a description must not invalidate a PNG.
+     *
+     * @var array<int, string>
+     */
+    public const RENDER_ATTRIBUTES = ['number', 'background_path', 'focal_x', 'focal_y', 'zoom'];
+
     /** @use HasFactory<EpisodeFactory> */
     use HasFactory;
 
@@ -82,7 +90,12 @@ class Episode extends Model
     protected static function booted(): void
     {
         static::deleting(fn (Episode $episode) => $episode->deleteFiles());
-        static::updating(fn (Episode $episode) => $episode->version = (int) $episode->getOriginal('version') + 1);
+
+        static::updating(function (Episode $episode) {
+            if ($episode->isDirty(self::RENDER_ATTRIBUTES)) {
+                $episode->version = (int) $episode->getOriginal('version') + 1;
+            }
+        });
     }
 
     /** @return array<string, string> */

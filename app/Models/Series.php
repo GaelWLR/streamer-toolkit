@@ -27,6 +27,15 @@ use Illuminate\Support\Facades\Storage;
  */
 class Series extends Model
 {
+    /**
+     * Attributes that change the rendered image. Everything else — the admin
+     * name, the YouTube metadata templates — leaves existing renders valid, so
+     * writing to it must not bump the version that feeds the source hash.
+     *
+     * @var array<int, string>
+     */
+    public const RENDER_ATTRIBUTES = ['title', 'layout_slug', 'color_roles', 'font_roles'];
+
     /** @use HasFactory<SeriesFactory> */
     use HasFactory;
 
@@ -94,7 +103,12 @@ class Series extends Model
     protected static function booted(): void
     {
         static::deleting(fn (Series $series) => $series->deleteFiles());
-        static::updating(fn (Series $series) => $series->version = (int) $series->getOriginal('version') + 1);
+
+        static::updating(function (Series $series) {
+            if ($series->isDirty(self::RENDER_ATTRIBUTES)) {
+                $series->version = (int) $series->getOriginal('version') + 1;
+            }
+        });
     }
 
     /** @return array<string, string> */
