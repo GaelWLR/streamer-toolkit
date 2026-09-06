@@ -63,11 +63,22 @@ function renderMutations(): array
 /**
  * What the render produces, failures included: reading an unusable value counts
  * as depending on the column just as much as painting a usable one.
+ *
+ * The embedded font bytes are replaced by a fixed token first. RenderBatchTest
+ * writes to the real, shared font file in place and restores it, and under
+ * `--parallel` that window can overlap a render here — which would make an
+ * innocent column look as if it changed the picture. No detection is lost:
+ * `font_roles` is caught by the exception FontCatalog::get() throws on an
+ * unknown key, never by the glyph bytes.
  */
 function renderOutcome(Episode $episode): string
 {
     try {
-        return RenderContext::for($episode)->html();
+        return (string) preg_replace(
+            '/data:font\/[^\'"\)]+/',
+            'data:font/neutralised',
+            RenderContext::for($episode)->html()
+        );
     } catch (Throwable $exception) {
         return 'threw: '.$exception::class;
     }
