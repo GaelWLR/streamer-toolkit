@@ -5,6 +5,12 @@
 <style>
     {!! $fontFaces !!}
 
+    :root {
+        --focal-x: {{ $episode->focal_x }}%;
+        --focal-y: {{ $episode->focal_y }}%;
+        --zoom: {{ $episode->zoom }};
+    }
+
     html, body { margin: 0; padding: 0; background: #000; }
 
     .thumb {
@@ -19,9 +25,9 @@
         position: absolute; inset: 0;
         width: 100%; height: 100%;
         object-fit: cover;
-        object-position: {{ $episode->focal_x }}% {{ $episode->focal_y }}%;
-        transform: scale({{ $episode->zoom }});
-        transform-origin: {{ $episode->focal_x }}% {{ $episode->focal_y }}%;
+        object-position: var(--focal-x) var(--focal-y);
+        transform: scale(var(--zoom));
+        transform-origin: var(--focal-x) var(--focal-y);
     }
 
     .shape { position: absolute; inset: 0; background: {{ $colors['primary'] }}; opacity: .94; }
@@ -76,5 +82,6 @@
     <div class="thumb__frame"></div>
 </div>
 @include('thumbnails.partials.autofit')
+@include('thumbnails.partials.framing')
 </body>
 </html>

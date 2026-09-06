@@ -27,6 +27,7 @@ class LayoutRegistry
                 view: 'thumbnails.diagonal',
                 viewDependencies: [
                     'thumbnails.partials.autofit',
+                    'thumbnails.partials.framing',
                     RenderContext::EPISODE_LABEL,
                 ],
             ),
