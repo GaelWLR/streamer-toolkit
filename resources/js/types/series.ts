@@ -22,6 +22,8 @@ export type Series = {
     layout_slug: string;
     color_roles: ColorRoles;
     font_roles: FontRoles;
+    video_title_template: string | null;
+    video_description_template: string | null;
     episodes_count?: number;
 };
 

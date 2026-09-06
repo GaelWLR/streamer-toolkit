@@ -131,3 +131,28 @@ it('changes the layout, colours and fonts of an existing series', function () {
         ->and($series->color_roles['accent'])->toBe('#FF9D5C')
         ->and($series->version)->toBe($before + 1);
 });
+
+it('stores the video metadata templates', function () {
+    $series = Series::factory()->create();
+
+    $this->actingAs($series->user)->patch(route('series.update', $series), [
+        'name' => $series->name,
+        'title' => $series->title,
+        'layout_slug' => $series->layout_slug,
+        'video_title_template' => 'Blue Prince — Épisode {{ number }}',
+        'video_description_template' => 'Épisode {{ number }} de la série.',
+    ])->assertRedirect();
+
+    expect($series->fresh()->video_title_template)->toBe('Blue Prince — Épisode {{ number }}');
+});
+
+it('rejects a template naming a variable that does not exist', function () {
+    $series = Series::factory()->create();
+
+    $this->actingAs($series->user)->patch(route('series.update', $series), [
+        'name' => $series->name,
+        'title' => $series->title,
+        'layout_slug' => $series->layout_slug,
+        'video_title_template' => 'Saison {{ saison }} épisode {{ number }}',
+    ])->assertSessionHasErrors('video_title_template');
+});

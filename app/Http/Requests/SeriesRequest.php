@@ -4,13 +4,13 @@ namespace App\Http\Requests;
 
 use App\Rendering\FontCatalog;
 use App\Rendering\LayoutRegistry;
+use App\Rules\KnownTemplateVariables;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\In;
 
 class SeriesRequest extends FormRequest
 {
-    /** @return array<string, array<int, string|In>> */
+    /** @return array<string, mixed> */
     public function rules(): array
     {
         return [
@@ -21,6 +21,8 @@ class SeriesRequest extends FormRequest
             'color_roles.*' => ['string', 'max:64'],
             'font_roles' => ['array'],
             'font_roles.*' => ['string', Rule::in(array_keys(FontCatalog::all()))],
+            'video_title_template' => ['nullable', 'string', 'max:100', new KnownTemplateVariables],
+            'video_description_template' => ['nullable', 'string', 'max:5000', new KnownTemplateVariables],
         ];
     }
 }

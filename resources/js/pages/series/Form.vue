@@ -14,6 +14,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { index, store, update } from '@/routes/series';
 import type {
     ColorRoles,
@@ -55,6 +56,7 @@ function rolesFor(
 
 const defaultColor = () => '#000000';
 const defaultFont = () => props.fonts[0]?.key ?? '';
+const titlePlaceholder = 'Blue Prince — Épisode {{ number }}';
 
 const initialLayout =
     props.layouts.find(
@@ -77,6 +79,8 @@ const form = useForm({
         props.series?.font_roles ?? {},
         defaultFont,
     ) as FontRoles,
+    video_title_template: props.series?.video_title_template ?? '',
+    video_description_template: props.series?.video_description_template ?? '',
 });
 
 const selectedLayout = computed(() =>
@@ -209,6 +213,29 @@ function submit() {
                     </Select>
                     <InputError :message="form.errors[`font_roles.${role}`]" />
                 </div>
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="video_title_template">Titre de la vidéo</Label>
+                <Input
+                    id="video_title_template"
+                    v-model="form.video_title_template"
+                    :placeholder="titlePlaceholder"
+                />
+                <p class="text-sm text-muted-foreground">
+                    Variable disponible : <code>{{ '{{ number }}' }}</code>
+                </p>
+                <InputError :message="form.errors.video_title_template" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="video_description_template">Description de la vidéo</Label>
+                <Textarea
+                    id="video_description_template"
+                    v-model="form.video_description_template"
+                    rows="4"
+                />
+                <InputError :message="form.errors.video_description_template" />
             </div>
 
             <div class="flex items-center gap-4">
