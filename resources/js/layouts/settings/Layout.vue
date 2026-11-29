@@ -29,10 +29,10 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
 </script>
 
 <template>
-    <div class="px-4 py-6">
+    <div>
         <Heading
-            title="Settings"
-            description="Manage your profile and account settings"
+            title="Paramètres"
+            description="Gérez votre profil et les réglages de votre compte"
         />
 
         <div class="flex flex-col lg:flex-row lg:space-x-12">
