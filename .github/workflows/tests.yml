@@ -1,0 +1,36 @@
+name: tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare the environment
+        run: |
+          cp .env.example .env
+          touch database/database.sqlite
+          echo "WWWUSER=$(id -u)" >> "$GITHUB_ENV"
+          echo "WWWGROUP=$(id -g)" >> "$GITHUB_ENV"
+
+      - name: Build the Sail image
+        run: docker compose build
+
+      - name: Set up the application
+        run: docker compose run --rm laravel.test composer setup
+
+      - name: Run CI checks
+        run: docker compose run --rm laravel.test composer ci:check
