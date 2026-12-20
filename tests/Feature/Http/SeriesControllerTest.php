@@ -98,7 +98,7 @@ it('serves the episode background over the authenticated route instead of inlini
         ->assertHeader('Content-Type', 'image/jpeg');
 });
 
-it('offers an edit link for every listed series', function () {
+it('opens the edit form with the series loaded', function () {
     $me = User::factory()->create();
     $series = Series::factory()->for($me)->create();
 

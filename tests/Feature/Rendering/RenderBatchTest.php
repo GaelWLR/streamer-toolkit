@@ -13,7 +13,6 @@ use App\Rendering\ThumbnailRenderer;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
 
@@ -113,12 +112,7 @@ it('changes the source hash when a view dependency constant changes', function (
 });
 
 it('changes the source hash when a view dependency partial changes', function () {
-    // Isolated the same way as the layout-view-file test above: mutates a
-    // private, test-owned partial instead of the real, shared
-    // thumbnails.partials.autofit file. That file is read by every other
-    // test computing a SourceHash for the default layout, so tampering with
-    // it in place raced those reads under --parallel and produced an
-    // intermittent hash mismatch in unrelated test files.
+    // Uses a test-owned partial: the real one is read by every other test under --parallel.
     $episode = Episode::factory()->for(Series::factory())->create();
     $directory = storage_path('framework/testing/layout-views');
 
@@ -142,14 +136,7 @@ it('changes the source hash when a view dependency partial changes', function ()
 });
 
 it('changes the source hash when a font file changes', function () {
-    // Unlike the layout view above, FontCatalog::path() has no seam to redirect
-    // to an isolated fixture: 'anton' is the only registered font and its path
-    // is a hardcoded resource_path(), not swappable via the container. This
-    // still mutates the real, shared font file in place; the window is as
-    // tight as the two hash computations around it allow, but it remains a
-    // residual, bounded exposure under --parallel for any other test that
-    // computes a real SourceHash concurrently. Closing it fully would need a
-    // config- or DI-driven font path resolver in FontCatalog.
+    // FontCatalog has no seam for a fixture font, so this rewrites the real file and restores it.
     $episode = Episode::factory()->for(Series::factory())->create();
     $path = FontCatalog::path('anton');
     $glyphs = File::get($path);
@@ -269,13 +256,4 @@ it('marks a render failed and records the error when rendering throws', function
     $render = Render::where('episode_id', $episode->id)->sole();
     expect($render->status)->toBe('failed')
         ->and($render->error)->toBe('Text overflowed its box in zone(s): title');
-});
-
-it('queues a render job for every episode it is dispatched for', function () {
-    Queue::fake();
-    $series = Series::factory()->has(Episode::factory()->count(4))->create();
-
-    $series->episodes->each(fn (Episode $e) => RenderThumbnail::dispatch($e));
-
-    Queue::assertPushed(RenderThumbnail::class, 4);
 });

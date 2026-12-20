@@ -23,8 +23,6 @@ it('captures a png through headless chrome', function () {
 });
 
 it('registers no auto-served route for the local disk', function () {
-    // `serve => true` publishes an unauthenticated route over the whole disk.
-    // Nothing tenant-owned lives on `local` today, but that same auto-registered
-    // route opened the tenancy hole twice on this branch.
+    // `serve => true` would publish an unauthenticated route over the whole disk.
     expect(Route::has('storage.local'))->toBeFalse();
 });
