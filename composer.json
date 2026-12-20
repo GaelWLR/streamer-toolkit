@@ -1,13 +1,15 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/vue-starter-kit",
+    "name": "gaelwlr/streamer-toolkit",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
+    "description": "Batch YouTube thumbnail generator for streamers: series, episodes and a headless render pipeline.",
     "keywords": [
         "laravel",
-        "framework"
+        "streamer",
+        "thumbnail",
+        "youtube"
     ],
-    "license": "MIT",
+    "license": "PolyForm-Noncommercial-1.0.0",
     "require": {
         "php": "^8.3",
         "inertiajs/inertia-laravel": "^3.0",
