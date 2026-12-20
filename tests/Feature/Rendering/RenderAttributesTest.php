@@ -21,14 +21,9 @@ uses(RefreshDatabase::class);
 const STRUCTURAL_COLUMNS = ['id', 'series_id', 'user_id', 'version', 'created_at', 'updated_at'];
 
 /**
- * A value different from the factory's for every paintable column. Adding a
- * column to either table without adding it here fails the coverage test below,
- * which is the point: the author is then forced to say whether the render
- * depends on it.
- *
- * `font_roles` is mutated to a key no font catalogue entry answers, because the
- * catalogue ships a single family: an invalid key is the only way left to prove
- * the render pipeline reads the column at all.
+ * A value different from the factory's for every column, so a new column fails
+ * the coverage test until someone decides whether the render depends on it.
+ * `font_roles` uses an unknown key because the catalogue ships a single family.
  */
 function renderMutations(): array
 {
@@ -61,15 +56,8 @@ function renderMutations(): array
 }
 
 /**
- * What the render produces, failures included: reading an unusable value counts
- * as depending on the column just as much as painting a usable one.
- *
- * The embedded font bytes are replaced by a fixed token first. RenderBatchTest
- * writes to the real, shared font file in place and restores it, and under
- * `--parallel` that window can overlap a render here — which would make an
- * innocent column look as if it changed the picture. No detection is lost:
- * `font_roles` is caught by the exception FontCatalog::get() throws on an
- * unknown key, never by the glyph bytes.
+ * What the render produces, failures included. Font bytes are neutralised
+ * because RenderBatchTest rewrites the font file under --parallel.
  */
 function renderOutcome(Episode $episode): string
 {

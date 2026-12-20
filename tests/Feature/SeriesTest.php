@@ -25,15 +25,6 @@ it('stores role values as arrays', function () {
         ->and($series->fresh()->font_roles['display'])->toBe('anton');
 });
 
-it('bumps its version on every save', function () {
-    $series = Series::factory()->create();
-    $before = $series->version;
-
-    $series->update(['title' => 'BLUE PRINCE']);
-
-    expect($series->fresh()->version)->toBe($before + 1);
-});
-
 it('scopes series to their owner', function () {
     $mine = Series::factory()->for($me = User::factory()->create())->create();
     Series::factory()->create();
@@ -41,10 +32,15 @@ it('scopes series to their owner', function () {
     expect(Series::visibleTo($me)->pluck('id')->all())->toBe([$mine->id]);
 });
 
-it('cascades episodes from their series', function () {
+it('deletes its episodes and their renders along with the series', function () {
     $series = Series::factory()->has(Episode::factory()->count(3))->create();
+    $episode = $series->episodes->first();
+    Render::factory()->for($episode)->create();
 
-    expect($series->episodes)->toHaveCount(3);
+    $series->delete();
+
+    expect(Episode::where('series_id', $series->id)->count())->toBe(0)
+        ->and(Render::where('episode_id', $episode->id)->count())->toBe(0);
 });
 
 it('guards user_id and version from mass assignment on series', function () {

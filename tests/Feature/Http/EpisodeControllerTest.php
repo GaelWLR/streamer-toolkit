@@ -3,7 +3,6 @@
 use App\Models\Episode;
 use App\Models\Series;
 use App\Models\User;
-use App\Rendering\RenderContext;
 use App\Support\BackgroundPreview;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -297,17 +296,6 @@ it('rejects an unparseable video link', function () {
         'zoom' => 1.0,
         'youtube_video_id' => 'https://vimeo.com/123',
     ])->assertSessionHasErrors('youtube_video_id');
-});
-
-it('keeps the fit signature stable when only the episode number changes', function () {
-    $series = Series::factory()->create();
-    $first = Episode::factory()->for($series)->create(['number' => '1']);
-    $second = Episode::factory()->for($series)->create(['number' => '148']);
-
-    // The number's zone declares no max width, so it cannot overflow and must
-    // not enter the signature. Editable numbers must not break that.
-    expect(RenderContext::for($first)->fitSignature())
-        ->toBe(RenderContext::for($second)->fitSignature());
 });
 
 it('rejects a zoom above its upper bound', function () {

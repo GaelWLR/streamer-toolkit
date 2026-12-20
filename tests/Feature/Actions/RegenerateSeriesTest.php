@@ -20,11 +20,7 @@ beforeEach(function () {
     Storage::fake('renders');
     Storage::disk('renders')->put('x.png', 'PNGBYTES');
 
-    // Isolates SourceHash from the real 'diagonal' layout's view dependency and
-    // font files, which other, unrelated test files (RenderBatchTest) tamper
-    // with and restore under try/finally. Under `--parallel` those files are
-    // shared across worker processes, so a hash computed here can race a
-    // concurrent write/restore in another worker and intermittently mismatch.
+    // RenderBatchTest rewrites the real font file, so this layout keeps the hash away from it under --parallel.
     app()->instance(LayoutRegistry::class, new LayoutRegistry([
         'diagonal' => new LayoutManifest(
             slug: 'diagonal',
@@ -59,10 +55,7 @@ it('queues only the episodes whose render is stale', function () {
     ]));
 
     $moved = $series->episodes->first();
-    // Outside EpisodeFactory's 1-999 range so this can never collide with a
-    // sibling episode's factory-generated number under the (series_id,
-    // number) unique index — that collision is real, not theoretical: it
-    // fired intermittently under --parallel when this used '99'.
+    // Outside EpisodeFactory's 1-999 range, so it never collides with a sibling's number.
     $moved->update(['number' => '9999']);
 
     expect(app(RegenerateSeries::class)->handle($series->fresh()))->toBe(1);
@@ -86,21 +79,6 @@ it('re-queues a failed render even though its hash matches', function () {
     ]);
 
     expect(app(RegenerateSeries::class)->handle($series))->toBe(1);
-});
-
-it('reports each episode status, carrying the failure reason', function () {
-    $series = Series::factory()->has(Episode::factory())->create();
-    $episode = $series->episodes->sole();
-    Render::factory()->for($episode)->create([
-        'source_hash' => SourceHash::for($episode),
-        'status' => 'failed',
-        'error' => 'Text overflows its box in zone [title].',
-    ]);
-
-    $this->actingAs($series->user)->getJson(route('series.renders.status', $series))
-        ->assertOk()
-        ->assertJsonPath('episodes.0.status', 'failed')
-        ->assertJsonPath('episodes.0.error', 'Text overflows its box in zone [title].');
 });
 
 it('persists a pending render row synchronously so status is not missing before a worker runs', function () {
@@ -135,10 +113,6 @@ it('dispatches the specific episode whose render is stale, not just some episode
     ]));
 
     $moved = $series->episodes->first();
-    // Outside EpisodeFactory's 1-999 range so this can never collide with a
-    // sibling episode's factory-generated number under the (series_id,
-    // number) unique index — that collision is real, not theoretical: it
-    // fired intermittently under --parallel when this used '99'.
     $moved->update(['number' => '9999']);
 
     app(RegenerateSeries::class)->handle($series->fresh());

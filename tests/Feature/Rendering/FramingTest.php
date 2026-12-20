@@ -27,14 +27,8 @@ function framed(string $fixture, int $focalX, int $focalY, float $zoom): Episode
 }
 
 /**
- * Only for tests here that expect a MissingBackgroundException before any
- * pixel is produced: they never inspect rendered output, so they gain
- * nothing from the real font and view-dependency files and lose nothing by
- * not reading them. Isolating them removes their exposure to the race
- * described in RenderBatchTest, where those same shared files are mutated
- * in place by a hash test running concurrently under --parallel. The pixel
- * comparison tests below this are NOT isolated: they need the real font to
- * render faithfully, so they keep the (bounded, documented) exposure.
+ * For tests that fail before any pixel is produced: keeps them away from the
+ * font file RenderBatchTest rewrites under --parallel.
  */
 function isolateFromSharedRenderAssets(): void
 {

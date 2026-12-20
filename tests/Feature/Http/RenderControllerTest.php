@@ -19,11 +19,7 @@ beforeEach(function () {
     Storage::fake('renders');
     Storage::disk('renders')->put('x.png', 'PNGBYTES');
 
-    // Isolates SourceHash from the real 'diagonal' layout's view dependency and
-    // font files, which other, unrelated test files (RenderBatchTest) tamper
-    // with and restore under try/finally. Under `--parallel` those files are
-    // shared across worker processes, so a hash computed here can race a
-    // concurrent write/restore in another worker and intermittently mismatch.
+    // RenderBatchTest rewrites the real font file, so this layout keeps the hash away from it under --parallel.
     app()->instance(LayoutRegistry::class, new LayoutRegistry([
         'diagonal' => new LayoutManifest(
             slug: 'diagonal',

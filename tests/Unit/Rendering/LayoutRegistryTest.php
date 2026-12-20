@@ -26,7 +26,7 @@ it('declares the view dependencies its render actually depends on', function () 
         ->and($layout->viewDependencies)->toContain(RenderContext::EPISODE_LABEL);
 });
 
-it('declares text boxes without any font size', function () {
+it('places the title box by cap height rather than font size', function () {
     $title = LayoutRegistry::default()->get('diagonal')->textBoxes['title'];
 
     expect($title->field)->toBe('title')

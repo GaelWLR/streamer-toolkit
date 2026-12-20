@@ -155,3 +155,13 @@ it('still fails loudly when the background path points at a missing file', funct
     expect(fn () => app(ThumbnailRenderer::class)->render($episode))
         ->toThrow(MissingBackgroundException::class);
 });
+
+it('keeps the fit signature stable when only the episode number changes', function () {
+    $series = Series::factory()->create();
+    $first = Episode::factory()->for($series)->create(['number' => '1']);
+    $second = Episode::factory()->for($series)->create(['number' => '148']);
+
+    // The number zone has no max width, so it cannot overflow and stays out of the signature.
+    expect(RenderContext::for($first)->fitSignature())
+        ->toBe(RenderContext::for($second)->fitSignature());
+});
